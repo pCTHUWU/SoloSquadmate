@@ -50,6 +50,7 @@ namespace soloSquadmate
         public static ConfigEntry<int> ScavengeMaxItems = null!;
         public static ConfigEntry<float> ScavengeCooldown = null!;
         public static ConfigEntry<bool> DebugSuppression = null!;
+        public static ConfigEntry<bool> DebugScavenging = null!;
 
         public static Harmony HarmonyInstance = null!;
 
@@ -355,6 +356,17 @@ namespace soloSquadmate
                     + "companion that never fires looks identical to one that is broken. On by "
                     + "default in the dev build because suppression is still unproven - turn it "
                     + "off once it's confirmed working.");
+
+            DebugScavenging = Config.Bind(
+                "Debug",
+                "Log Why Scavenging Declined",
+                true,
+                "Log the first reason a companion didn't go scavenging, each time the reason "
+                    + "changes. Scavenging correctly does nothing most of the time, so silence "
+                    + "alone can't tell you it works. The 'no reachable body' line also reports "
+                    + "how many corpses the game world knows about, which is what distinguishes "
+                    + "'nothing nearby' from 'we're reading the wrong list'. On by default while "
+                    + "scavenging is unproven.");
 
             HarmonyInstance = new Harmony("local.solosquadmate.dev");
             var harmony = HarmonyInstance;

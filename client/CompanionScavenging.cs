@@ -55,6 +55,9 @@ namespace soloSquadmate
 
             /// <summary>Corpses already checked and found wanting, so they aren't retried forever.</summary>
             public readonly HashSet<int> Exhausted = new HashSet<int>();
+
+            /// <summary>Last reported reason for not scavenging, so the diagnostic logs transitions only.</summary>
+            public string? LastDecline;
         }
 
         private static readonly Dictionary<string, State> _states = new Dictionary<string, State>(StringComparer.Ordinal);
@@ -123,6 +126,7 @@ namespace soloSquadmate
             if (companion.Memory?.HaveEnemy == true || CompanionThreatSharing.IsBossInCombat())
             {
                 Abandon(state, id);
+                Report(state, companion, "in combat");
                 return;
             }
 
@@ -134,22 +138,35 @@ namespace soloSquadmate
 
             if (Time.time < state.NextAllowedAt)
             {
+                Report(state, companion, "cooling down since the last trip");
                 return;
             }
 
             ScavengeNeed need = GetNeed(companion);
             if (need == ScavengeNeed.None)
             {
+                Report(state, companion, "no need - carrying usable meds and a spare magazine");
                 return;
             }
 
             Corpse? corpse = FindCorpse(companion, state, need);
             if (corpse == null)
             {
+                // The world corpse count separates "nothing nearby" from "we are reading the wrong
+                // collection entirely", which is the main unverified assumption in this file.
+                int worldCorpses = Singleton<GameWorld>.Instance?.ObservedPlayersCorpses?.Count ?? -1;
+                Report(
+                    state,
+                    companion,
+                    $"needs {DescribeNeed(need)} but no reachable body has any "
+                        + $"({worldCorpses} corpse(s) known to the world, {state.Exhausted.Count} already ruled out)");
+
                 // Nothing useful in reach; don't rescan every tick.
                 state.NextAllowedAt = Time.time + Mathf.Max(2f, Plugin.ScavengeCooldown.Value);
                 return;
             }
+
+            state.LastDecline = null;
 
             _reserved[corpse.GetInstanceID()] = id;
             state.Target = corpse;
@@ -203,6 +220,22 @@ namespace soloSquadmate
 
             state.NextAllowedAt = Time.time + Mathf.Max(2f, Plugin.ScavengeCooldown.Value);
             Abandon(state, id);
+        }
+
+        /// <summary>
+        /// Scavenging correctly does nothing most of the time, which makes "working" and "broken"
+        /// look identical from the log. Reporting the first blocking reason, and only when it
+        /// changes, makes a single raid readable without drowning it in per-tick noise.
+        /// </summary>
+        private static void Report(State state, BotOwner companion, string reason)
+        {
+            if (!Plugin.DebugScavenging.Value || reason == state.LastDecline)
+            {
+                return;
+            }
+
+            state.LastDecline = reason;
+            Plugin.Log?.LogInfo($"[SoloSquadmate:dev] scavenging declined for '{companion.Profile?.Nickname}': {reason}");
         }
 
         private static void Abandon(State state, string companionId)
