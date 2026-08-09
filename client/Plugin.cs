@@ -14,6 +14,10 @@ namespace soloSquadmate
         public static ConfigEntry<bool> Enabled = null!;
         public static ConfigEntry<int> CompanionCount = null!;
         public static ConfigEntry<BotDifficulty> Difficulty = null!;
+        public static ConfigEntry<CompanionRole> Companion1Role = null!;
+        public static ConfigEntry<CompanionRole> Companion2Role = null!;
+        public static ConfigEntry<CompanionRole> Companion3Role = null!;
+        public static ConfigEntry<CompanionRole> Companion4Role = null!;
         public static ConfigEntry<float> StartFollowDistance = null!;
         public static ConfigEntry<float> StopFollowDistance = null!;
         public static ConfigEntry<bool> ShowOnDynamicMaps = null!;
@@ -78,6 +82,19 @@ namespace soloSquadmate
                 "Companion Difficulty",
                 BotDifficulty.hard,
                 "Combat difficulty of the spawned companions.");
+
+            const string roleHelp =
+                "What this companion spawns as, which decides its loadout and how it fights. "
+                    + "'Match Player' is a PMC of your own faction. Guards (Reshala, Gluhar, "
+                    + "Sanitar, Kolontay, Shturman) bring their unit's kit. Raider and Rogue are "
+                    + "the toughest; Scav is the weakest; Sniper hangs back at range rather than "
+                    + "sticking close. Only applies to companions you actually spawn - a role set "
+                    + "here past your Companion Count does nothing.";
+
+            Companion1Role = Config.Bind("Roles", "Companion 1 Role", CompanionRole.MatchPlayer, roleHelp);
+            Companion2Role = Config.Bind("Roles", "Companion 2 Role", CompanionRole.MatchPlayer, roleHelp);
+            Companion3Role = Config.Bind("Roles", "Companion 3 Role", CompanionRole.MatchPlayer, roleHelp);
+            Companion4Role = Config.Bind("Roles", "Companion 4 Role", CompanionRole.MatchPlayer, roleHelp);
 
             StartFollowDistance = Config.Bind(
                 "Follow",

@@ -28,10 +28,16 @@ namespace soloSquadmate.BigBrain
 
             _registered = true;
 
-            var brains = new List<string> { "PmcBear", "PmcUsec" };
+            // Every brain any selectable role can spawn with, not just the PMC pair. BigBrain
+            // attaches by brain name, so a role whose brain is missing here produces a companion
+            // that is friendly and then ignores you entirely. Registering the full set costs
+            // nothing: IsActive() rejects any bot that isn't one of ours, so the scavs and guards
+            // already in the raid are untouched.
+            var brains = CompanionRoles.AllBrains();
             try
             {
                 BrainManager.AddCustomLayer(typeof(CompanionFollowLayer), brains, (int)FollowLayerPriority);
+                Plugin.Log?.LogInfo($"[SoloSquadmate:dev] Follow layer registered for {brains.Count} brain(s).");
             }
             catch (Exception ex)
             {

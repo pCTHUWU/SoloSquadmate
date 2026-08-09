@@ -120,12 +120,22 @@ namespace soloSquadmate
         {
             try
             {
+                // One role per companion, resolved here rather than server-side because
+                // "Match Player" depends on the local player's faction.
+                bool playerIsBear = side == EPlayerSide.Bear;
+                string[] roles = Enumerable.Range(0, count)
+                    .Select(i => CompanionRoles.SpawnTypeFor(CompanionRoles.ForIndex(i), playerIsBear))
+                    .ToArray();
+
                 string body = JsonConvert.SerializeObject(new
                 {
                     Side = side.ToString(),
                     Difficulty = Plugin.Difficulty.Value.ToString(),
                     Count = count,
+                    Roles = roles,
                 });
+
+                Plugin.Log?.LogInfo($"[SoloSquadmate:dev] Requesting companions as: {string.Join(", ", roles)}");
 
                 string response = await RequestHandler.PostJsonAsync(GenerateRoute, body);
                 if (string.IsNullOrWhiteSpace(response))
