@@ -88,8 +88,9 @@ namespace soloSquadmate
                     + "'Match Player' is a PMC of your own faction. Guards (Reshala, Gluhar, "
                     + "Sanitar, Kolontay, Shturman) bring their unit's kit. Raider and Rogue are "
                     + "the toughest; Scav is the weakest; Sniper hangs back at range rather than "
-                    + "sticking close. Only applies to companions you actually spawn - a role set "
-                    + "here past your Companion Count does nothing.";
+                    + "sticking close. 'Random' rolls this slot fresh at the start of every raid, "
+                    + "independently of the other slots. Only applies to companions you actually "
+                    + "spawn - a role set here past your Companion Count does nothing.";
 
             Companion1Role = Config.Bind("Roles", "Companion 1 Role", CompanionRole.MatchPlayer, roleHelp);
             Companion2Role = Config.Bind("Roles", "Companion 2 Role", CompanionRole.MatchPlayer, roleHelp);

@@ -13,6 +13,9 @@ namespace soloSquadmate
         /// <summary>A PMC of your own faction. The original behaviour.</summary>
         MatchPlayer = 0,
 
+        /// <summary>Rolled independently for this slot each time a raid starts.</summary>
+        Random,
+
         PmcBear,
         PmcUsec,
 
@@ -102,28 +105,38 @@ namespace soloSquadmate
             return _roles.Values.Select(r => r.Brain).Distinct().ToList();
         }
 
+        private static readonly System.Random _rng = new System.Random();
+
         /// <summary>
-        /// WildSpawnType name for a configured role. MatchPlayer resolves against the player's own
-        /// faction, which is why it needs the side passed in rather than being a table entry.
+        /// Resolves a configured role to a concrete one. Called once per companion at spawn, so a
+        /// Random slot is rolled fresh each raid and independently of the other slots.
+        /// </summary>
+        public static CompanionRole Resolve(CompanionRole role)
+        {
+            if (role != CompanionRole.Random)
+            {
+                return role;
+            }
+
+            // MatchPlayer is absent from the table, so the roll only ever lands on a concrete role.
+            List<CompanionRole> pool = _roles.Keys.ToList();
+            return pool[_rng.Next(pool.Count)];
+        }
+
+        /// <summary>
+        /// WildSpawnType name for a role. MatchPlayer resolves against the player's own faction,
+        /// which is why it needs the side passed in rather than being a table entry.
         /// </summary>
         public static string SpawnTypeFor(CompanionRole role, bool playerIsBear)
         {
+            role = Resolve(role);
+
             if (role == CompanionRole.MatchPlayer)
             {
                 return playerIsBear ? "pmcBEAR" : "pmcUSEC";
             }
 
             return _roles.TryGetValue(role, out RoleInfo info) ? info.SpawnType : "pmcUSEC";
-        }
-
-        public static bool IsPmc(CompanionRole role)
-        {
-            if (role == CompanionRole.MatchPlayer)
-            {
-                return true;
-            }
-
-            return _roles.TryGetValue(role, out RoleInfo info) && info.IsPmc;
         }
 
         /// <summary>Role configured for the given companion index (0-based).</summary>
