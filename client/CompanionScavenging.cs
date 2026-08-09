@@ -154,7 +154,7 @@ namespace soloSquadmate
             {
                 // The world corpse count separates "nothing nearby" from "we are reading the wrong
                 // collection entirely", which is the main unverified assumption in this file.
-                int worldCorpses = Singleton<GameWorld>.Instance?.ObservedPlayersCorpses?.Count ?? -1;
+                int worldCorpses = EnumerateCorpses().Count();
                 Report(
                     state,
                     companion,
@@ -317,19 +317,36 @@ namespace soloSquadmate
 
         // --- corpses ---------------------------------------------------------------------------
 
-        private static Corpse? FindCorpse(BotOwner companion, State state, ScavengeNeed need)
+        /// <summary>
+        /// Corpses live in <c>GameWorld.LootItems</c> - <c>Corpse</c> derives from <c>LootItem</c>.
+        /// The first version of this read <c>ObservedPlayersCorpses</c>, which only holds corpses
+        /// of observed networked players and is empty in a single-player raid: the diagnostic
+        /// reported "0 corpse(s) known to the world" on a map with bodies on the ground.
+        /// </summary>
+        private static IEnumerable<Corpse> EnumerateCorpses()
         {
-            var world = Singleton<GameWorld>.Instance;
-            if (world?.ObservedPlayersCorpses == null)
+            var loot = Singleton<GameWorld>.Instance?.LootItems;
+            if (loot == null)
             {
-                return null;
+                yield break;
             }
 
+            for (int i = 0; i < loot.Count; i++)
+            {
+                if (loot.GetByIndex(i) is Corpse corpse)
+                {
+                    yield return corpse;
+                }
+            }
+        }
+
+        private static Corpse? FindCorpse(BotOwner companion, State state, ScavengeNeed need)
+        {
             Player? boss = CompanionSpawner.Boss;
             Corpse? best = null;
             float bestDistance = float.MaxValue;
 
-            foreach (Corpse corpse in world.ObservedPlayersCorpses.Values)
+            foreach (Corpse corpse in EnumerateCorpses())
             {
                 if (corpse == null || corpse.gameObject == null)
                 {

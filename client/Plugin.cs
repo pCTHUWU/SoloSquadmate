@@ -43,6 +43,7 @@ namespace soloSquadmate
         public static ConfigEntry<float> SuppressionMaxDistance = null!;
         public static ConfigEntry<float> SuppressionMinMagazine = null!;
         public static ConfigEntry<float> SuppressionCooldown = null!;
+        public static ConfigEntry<float> SuppressionSightingMemory = null!;
         public static ConfigEntry<bool> ScavengingEnabled = null!;
         public static ConfigEntry<bool> ScavengeForMeds = null!;
         public static ConfigEntry<bool> ScavengeForAmmo = null!;
@@ -346,6 +347,18 @@ namespace soloSquadmate
                 "Scavenge Cooldown",
                 20f,
                 "Minimum seconds before a companion will make another scavenging trip.");
+
+            SuppressionSightingMemory = Config.Bind(
+                "Combat",
+                "Suppression Sighting Memory",
+                20f,
+                new ConfigDescription(
+                    "How old (seconds) a sighting may be and still be worth putting rounds into. "
+                        + "This was the single biggest blocker in testing: at 8 seconds it "
+                        + "rejected 427 otherwise-valid opportunities in one raid, with a median "
+                        + "age of 21s. Higher means more suppression but more shooting at where "
+                        + "someone used to be.",
+                    new AcceptableValueRange<float>(4f, 60f)));
 
             DebugSuppression = Config.Bind(
                 "Debug",

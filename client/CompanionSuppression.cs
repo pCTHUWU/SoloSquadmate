@@ -24,12 +24,6 @@ namespace soloSquadmate
     /// </summary>
     internal static class CompanionSuppression
     {
-        /// <summary>
-        /// How stale a sighting may be before the remembered position is no longer worth shooting
-        /// at. Past this the enemy has usually moved and the burst is just noise.
-        /// </summary>
-        private const float SightingMemorySeconds = 8f;
-
         /// <summary>Hard cap on a single burst, in case the native system never reports complete.</summary>
         private const float MaxBurstSeconds = 6f;
 
@@ -200,9 +194,9 @@ namespace soloSquadmate
             }
 
             float staleness = Time.time - enemy.TimeLastSeen;
-            if (staleness > SightingMemorySeconds)
+            if (staleness > Plugin.SuppressionSightingMemory.Value)
             {
-                decline = $"sighting too stale ({staleness:F0}s > {SightingMemorySeconds:F0}s)";
+                decline = $"sighting too stale ({staleness:F0}s > {Plugin.SuppressionSightingMemory.Value:F0}s)";
                 return false;
             }
 

@@ -170,6 +170,18 @@ namespace soloSquadmate
                 return;
             }
 
+            // BestDistanceToBoss is a floor, so without this it ratchets: once a companion has
+            // stood next to you it records a tiny best distance, and when you then run off it can
+            // never "close" again until it is nearer than that historical best. Every ordinary
+            // return trip therefore looked like total failure and escalated straight to a
+            // teleport - 23 of them in one raid. Re-baselining when the gap grows keeps the test
+            // measuring this trip rather than the whole raid. The stuck clock is deliberately not
+            // reset here: a companion wedged while you walk away must still escalate.
+            if (distanceToBoss > record.BestDistanceToBoss)
+            {
+                record.BestDistanceToBoss = distanceToBoss;
+            }
+
             // Displacement on its own is not progress. A companion wedged on a doorframe shuffles
             // back and forth well past ProgressDistance without ever getting nearer, and the
             // re-path itself supplies that nudge - so treating movement as progress reset the
