@@ -159,8 +159,15 @@ namespace soloSquadmate
             // Only bots that should be travelling count as stuck. One standing near the
             // player is deliberately stationary, and so is one holding an angle in a
             // firefight - treating that as stuck would drag it out of a fight it's winning.
+            //
+            // The threshold has to be the follow layer's *start* distance, not its stop
+            // distance. Inside the leash a companion is deliberately free to patrol and take
+            // cover on its own, and the follow layer is not trying to bring it anywhere - so
+            // measuring it against the stop distance flagged perfectly normal wandering as
+            // stuck every few seconds. That mismatch produced 91 re-paths in one raid, split
+            // evenly across both companions, which is what ruled out "one bot in a bad spot".
             bool inCombat = companion.Memory?.HaveEnemy == true;
-            bool shouldBeMoving = distanceToBoss > Plugin.StopFollowDistance.Value && !inCombat;
+            bool shouldBeMoving = distanceToBoss > Plugin.StartFollowDistance.Value && !inCombat;
             if (!shouldBeMoving)
             {
                 record.LastPosition = position;
