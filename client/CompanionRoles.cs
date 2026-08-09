@@ -19,11 +19,9 @@ namespace soloSquadmate
         PmcBear,
         PmcUsec,
 
-        /// <summary>Ordinary scav. Poor kit, but numbers.</summary>
-        Scav,
-
-        /// <summary>Cultist-adjacent crazed scav: aggressive, erratic.</summary>
-        CrazedScav,
+        // Scav and CrazedScav (assault / cursedAssault) were removed after testing: the plain scav
+        // brains did not behave as squadmates. The guard roles below are also Savage-side but run
+        // their own unit strategies rather than the generic scav one.
 
         /// <summary>Raider. Good kit and hard to kill.</summary>
         Raider,
@@ -81,8 +79,6 @@ namespace soloSquadmate
         {
             [CompanionRole.PmcBear]        = new RoleInfo("pmcBEAR", "PmcBear", true),
             [CompanionRole.PmcUsec]        = new RoleInfo("pmcUSEC", "PmcUsec", true),
-            [CompanionRole.Scav]           = new RoleInfo("assault", "Assault", false),
-            [CompanionRole.CrazedScav]     = new RoleInfo("cursedAssault", "CursAssault", false),
             [CompanionRole.Raider]         = new RoleInfo("pmcBot", "PMC", false),
             [CompanionRole.Rogue]          = new RoleInfo("exUsec", "ExUsec", false),
             [CompanionRole.Sniper]         = new RoleInfo("marksman", "Marksman", false),
