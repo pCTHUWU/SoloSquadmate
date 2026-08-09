@@ -1,0 +1,14 @@
+# Build output
+bin/
+obj/
+
+# Game assemblies copied out of the SPT install. Large, not ours to redistribute, and
+# restorable from C:\SPT at any time. Note this means a fresh clone will not build until
+# libs/ is repopulated - see DEV-SETUP.md.
+libs/
+
+# IDE / editor
+.vs/
+.idea/
+*.user
+*.suo

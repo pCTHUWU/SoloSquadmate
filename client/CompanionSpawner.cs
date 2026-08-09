@@ -1,0 +1,372 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Comfort.Common;
+using EFT;
+using Newtonsoft.Json;
+using SPT.Common.Http;
+using UnityEngine;
+
+namespace soloSquadmate
+{
+    internal static class CompanionSpawner
+    {
+        private const string GenerateRoute = "/singleplayer/solosquadmate-dev/generateCompanions";
+
+        public static IReadOnlyList<BotOwner> Companions => _companions;
+        public static Player? Boss { get; private set; }
+
+        private static readonly List<BotOwner> _companions = new List<BotOwner>();
+
+        private static bool _spawnRequested;
+        private static int _requestedCount;
+
+        /// <summary>
+        /// BepInEx plugins persist for the whole game process, so static state must be
+        /// cleared explicitly at the start of each new raid or a second raid would never
+        /// spawn companions (TrySpawnCompanions would keep seeing the previous ones).
+        /// </summary>
+        /// <summary>
+        /// Drops a companion from squad tracking (used when one dies), so map markers,
+        /// highlights and combat helpers stop treating it as an active squadmate.
+        /// </summary>
+        public static void RemoveCompanion(BotOwner companion)
+        {
+            if (companion == null)
+            {
+                return;
+            }
+
+            _companions.Remove(companion);
+            DynamicMapsIntegration.RemoveMarkerFor(companion);
+        }
+
+        public static void ResetForNewRaid()
+        {
+            _spawnRequested = false;
+            _requestedCount = 0;
+            _companions.Clear();
+            Boss = null;
+            CompanionHighlight.Instance.Reset();
+            CompanionThreatSharing.Reset();
+            SpottedEnemyIndicators.Reset();
+            CompanionWatchdog.Reset();
+            CompanionCallouts.Reset();
+            CompanionSuppression.Reset();
+            CompanionScavenging.Reset();
+        }
+
+        public static void TrySpawnCompanions(Player localPlayer, BotsController controller)
+        {
+            if (!Plugin.Enabled.Value || _spawnRequested || _companions.Count > 0)
+            {
+                return;
+            }
+
+            if (localPlayer == null || controller?.BotSpawner == null)
+            {
+                return;
+            }
+
+            // Scav-side allegiance rules differ from PMC side and aren't handled by this
+            // simplified spawner yet; only spawn companions for PMC raids for now.
+            if (localPlayer.Side != EPlayerSide.Bear && localPlayer.Side != EPlayerSide.Usec)
+            {
+                Plugin.Log?.LogInfo("[SoloSquadmate:dev] Skipping companion spawn: non-PMC raid.");
+                return;
+            }
+
+            _spawnRequested = true;
+            Boss = localPlayer;
+            _requestedCount = Mathf.Clamp(Plugin.CompanionCount.Value, 1, 4);
+            CompanionThreatSharing.HookBoss(localPlayer);
+
+            SpawnAllAsync(localPlayer, controller).ContinueWith(t =>
+            {
+                if (t.IsFaulted)
+                {
+                    Plugin.Log?.LogError("[SoloSquadmate:dev] Companion spawn failed");
+                    Plugin.Log?.LogError(t.Exception);
+                }
+            });
+        }
+
+        private static async Task SpawnAllAsync(Player localPlayer, BotsController controller)
+        {
+            Profile[] profiles = await FetchCompanionProfiles(localPlayer.Side, _requestedCount);
+            if (profiles.Length == 0)
+            {
+                Plugin.Log?.LogError(
+                    "[SoloSquadmate:dev] No companion profiles returned. Is the SoloSquadmate server mod installed "
+                        + "in SPT_Runtime/user/mods and the server restarted?");
+                return;
+            }
+
+            foreach (Profile profile in profiles)
+            {
+                await SpawnCompanion(controller, localPlayer, profile);
+            }
+        }
+
+        /// <summary>
+        /// The client cannot deserialize a raw server payload straight into EFT.Profile -
+        /// its only constructor takes a ProfileDescriptor, so Newtonsoft has to build that
+        /// descriptor first and the Profile is constructed from it explicitly.
+        /// </summary>
+        private static async Task<Profile[]> FetchCompanionProfiles(EPlayerSide side, int count)
+        {
+            try
+            {
+                string body = JsonConvert.SerializeObject(new
+                {
+                    Side = side.ToString(),
+                    Difficulty = Plugin.Difficulty.Value.ToString(),
+                    Count = count,
+                });
+
+                string response = await RequestHandler.PostJsonAsync(GenerateRoute, body);
+                if (string.IsNullOrWhiteSpace(response))
+                {
+                    return Array.Empty<Profile>();
+                }
+
+                ProfileDescriptor[]? descriptors = JsonConvert.DeserializeObject<ProfileDescriptor[]>(response);
+                if (descriptors == null || descriptors.Length == 0)
+                {
+                    return Array.Empty<Profile>();
+                }
+
+                Profile[] profiles = descriptors.Select(descriptor => new Profile(descriptor)).ToArray();
+
+                // Bundles for the bot's gear must be in memory before the bot is activated.
+                foreach (Profile profile in profiles)
+                {
+                    await Singleton<ObjectsFactory>.Instance.LoadBundlesAndCreatePools(
+                        ObjectsFactory.PoolsCategory.Raid,
+                        ObjectsFactory.AssemblyType.Local,
+                        profile.GetAllPrefabPaths(false).ToArray(),
+                        Diz.Jobs.JobYieldPriority.Immediate,
+                        new Progress<InitLevelProgress>(),
+                        default);
+                }
+
+                return profiles;
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log?.LogError("[SoloSquadmate:dev] Failed to fetch companion profiles from the server mod.");
+                Plugin.Log?.LogError(ex.ToString());
+                return Array.Empty<Profile>();
+            }
+        }
+
+        private static async Task SpawnCompanion(BotsController controller, Player localPlayer, Profile profile)
+        {
+            BotSpawner botSpawner = controller.BotSpawner;
+            var botCreator = botSpawner._botCreator;
+            if (botCreator == null)
+            {
+                Plugin.Log?.LogError("[SoloSquadmate:dev] BotCreator unavailable; cannot spawn companion.");
+                return;
+            }
+
+            // Spawning directly at the player's position is what removes the need for the
+            // fragile post-spawn teleport that used to leave companions stuck in place.
+            Vector3 position = OffsetAroundBoss(localPlayer.Position, _companions.Count, _requestedCount);
+
+            BotZone zone = botSpawner.GetClosestZone(position, out _);
+            if (zone == null)
+            {
+                Plugin.Log?.LogError("[SoloSquadmate:dev] No bot zone near the player; cannot spawn companion.");
+                return;
+            }
+
+            var closestGroupPoint = controller.CoversData.GetClosest(position);
+            var corePoint = closestGroupPoint?.CorePointInGame;
+            if (corePoint == null)
+            {
+                Plugin.Log?.LogError("[SoloSquadmate:dev] No AI core point near the player; cannot spawn companion.");
+                return;
+            }
+
+            WildSpawnType role = profile.Info.Settings.Role;
+            BotDifficulty difficulty = profile.Info.Settings.BotDifficulty;
+
+            var spawnParams = new BotSpawnParams
+            {
+                ShallBeGroup = new ShallBeGroupParams(true, false, _requestedCount + 1),
+                Id_spawn = "SoloSquadmate-Dev",
+            };
+
+            var profileData = new GetProfileDataParams(localPlayer.Side, role, difficulty, _requestedCount + 1, spawnParams);
+            BotCreationData creationData = await BotCreationData.Create(profileData, botCreator, 0, botSpawner);
+            creationData.AddProfile(profile);
+            creationData.AddPosition(position, corePoint.Id);
+
+            Func<BotOwner, BotZone, BotsGroup> groupAction = (bot, botZone) =>
+                BuildFriendlyGroup(bot, botZone, localPlayer, botSpawner, controller);
+
+            Action<BotOwner> onActivate = owner =>
+            {
+                try
+                {
+                    var stopwatch = new Stopwatch();
+                    stopwatch.Start();
+                    botSpawner.ActivateBotCallback(owner, creationData, null, true, stopwatch);
+
+                    FinalizeCompanion(owner, localPlayer);
+                }
+                catch (Exception ex)
+                {
+                    Plugin.Log?.LogError("[SoloSquadmate:dev] Companion activation failed");
+                    Plugin.Log?.LogError(ex);
+                }
+            };
+
+            botSpawner._inSpawnProcess++;
+            try
+            {
+                await botCreator.ActivateBot(
+                    profile,
+                    new PositionNote(position, creationData.GetPosition().CorePointId, true),
+                    zone,
+                    true,
+                    groupAction,
+                    onActivate,
+                    new CancellationToken());
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log?.LogError("[SoloSquadmate:dev] ActivateBot threw while spawning a companion");
+                Plugin.Log?.LogError(ex);
+            }
+            finally
+            {
+                botSpawner._inSpawnProcess = Mathf.Max(0, botSpawner._inSpawnProcess - 1);
+            }
+        }
+
+        /// <summary>
+        /// Puts the companion in the player's own bot group and marks the player as an
+        /// ally, so it never treats them as a target regardless of other bot-AI mods.
+        /// </summary>
+        private static BotsGroup BuildFriendlyGroup(
+            BotOwner bot,
+            BotZone botZone,
+            Player localPlayer,
+            BotSpawner botSpawner,
+            BotsController controller)
+        {
+            ApplyGroupId(bot, localPlayer);
+
+            if (localPlayer.BotsGroup != null)
+            {
+                bot.Boss.IamBoss = false;
+                localPlayer.BotsGroup.AddMember(bot, false);
+                return localPlayer.BotsGroup;
+            }
+
+            var enemies = botSpawner.GetBotEnemiesList(bot).ToList();
+            var botsGroup = new BotsGroup(
+                botZone,
+                Singleton<IBotGame>.Instance,
+                bot,
+                enemies,
+                botSpawner._deadBodiesController,
+                botSpawner._allPlayers,
+                true);
+
+            botsGroup.RemoveEnemy(localPlayer);
+            botsGroup.AddAlly(localPlayer);
+
+            botSpawner.Groups.AddNoKey(botsGroup, botZone);
+            botsGroup.AddMember(bot, false);
+            localPlayer.BotsGroup = botsGroup;
+
+            return botsGroup;
+        }
+
+        private static void FinalizeCompanion(BotOwner bot, Player boss)
+        {
+            try
+            {
+                bot.Memory.DeleteInfoAboutEnemy(boss);
+                bot.Memory.IsPeace = true;
+                bot.GetPlayer.ActiveHealthController.RestoreFullHealth();
+
+                ApplyGroupId(bot, boss);
+                CompanionTuning.Apply(bot);
+
+                if (!_companions.Contains(bot))
+                {
+                    _companions.Add(bot);
+                }
+
+                Plugin.Log?.LogInfo(
+                    $"[SoloSquadmate:dev] Companion '{bot.Profile?.Nickname}' ready ({_companions.Count}/{_requestedCount}) "
+                        + $"level={bot.Profile?.Info?.Level} groupId='{bot.GetPlayer?.GroupId}'");
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log?.LogError("[SoloSquadmate:dev] Failed to finalize companion");
+                Plugin.Log?.LogError(ex);
+            }
+        }
+
+        /// <summary>
+        /// Other mods identify teammates by comparing Player.GroupId (which reads
+        /// Profile.Info.GroupId) against the main player's. Sharing an id is what makes
+        /// companions register as squadmates for things like footstep/indicator filtering.
+        /// A solo raid can leave the player's own group id blank, in which case a shared
+        /// synthetic one is assigned so the comparison has something to match on.
+        /// </summary>
+        private static void ApplyGroupId(BotOwner bot, Player boss)
+        {
+            if (!Plugin.ShareGroupId.Value)
+            {
+                return;
+            }
+
+            try
+            {
+                if (bot.GetPlayer?.Profile?.Info == null || boss.Profile?.Info == null)
+                {
+                    return;
+                }
+
+                if (string.IsNullOrEmpty(boss.Profile.Info.GroupId))
+                {
+                    boss.Profile.Info.GroupId = "SoloSquadmate-Dev";
+                }
+
+                bot.GetPlayer.Profile.Info.GroupId = boss.Profile.Info.GroupId;
+                bot.GetPlayer.Profile.Info.TeamId = boss.Profile.Info.TeamId;
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log?.LogWarning("[SoloSquadmate:dev] Failed to sync companion group id.");
+                Plugin.Log?.LogWarning(ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// Spreads multiple companions around the boss instead of stacking them all on
+        /// the exact same point.
+        /// </summary>
+        private static Vector3 OffsetAroundBoss(Vector3 bossPosition, int index, int total)
+        {
+            if (total <= 1)
+            {
+                return bossPosition;
+            }
+
+            const float radius = 2.5f;
+            float angle = index * (360f / total) * Mathf.Deg2Rad;
+            Vector3 offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
+            return bossPosition + offset;
+        }
+    }
+}
