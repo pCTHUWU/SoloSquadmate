@@ -170,6 +170,33 @@ has not necessarily run when the ally is finalised.
 Expect one line per ally: `SAIN is driving 'X'.` Anything else is the mod telling you the design's
 central assumption did not hold for that role.
 
+## The `?.` lifetime trap — it crashed EFT, natively
+
+**Never use `?.` on a UnityEngine.Object.** `?.` tests for *real* null. A destroyed Unity object is
+not real-null: it is a live C# reference wrapping a freed native pointer, and only
+`UnityEngine.Object`'s overloaded `==` reports it as null. So `bot?.Mover` walks straight into a
+destroyed bot, and the next native member read hits freed memory.
+
+Cost on 2026-08-11: EFT died on raid end with an access violation (`0xc0000005`) in
+`UnityPlayer.dll`. **Nothing appeared in any managed log** — the BepInEx log simply stops
+mid-teardown — because a native AV unwinds no C# stack, so a `try/catch` around it catches
+nothing either. The Windows Application event log was the only place that named the faulting
+module, and `Get-WinEvent` over the last week was what showed it was the first crash of its kind.
+
+The culprit was `AllyFollowLogic.Stop()`, which BigBrain calls at teardown, doing
+`BotOwner?.Mover != null && BotOwner.Mover.Sprinting` — `Sprinting` is native-backed. The pattern
+had been copied unchanged from the 0.2.0 logic, where it had not yet been unlucky.
+
+Audited and fixed in the three places that run every frame or at teardown: `AllyFollowLogic`
+(`Stop` and `Update`), `CompanionHighlight` (its render loop ends in `renderer.isVisible`), and
+`CompanionSpawner.ReapDead`. Two `?.` uses survive in `FinalizeCompanion` and `ApplyGroupId`;
+those run at spawn, when the bot is provably alive, and reach only *managed* members
+(`GroupId`, `Profile.Info`) rather than native ones.
+
+The rule to apply: `== null` for anything deriving from `UnityEngine.Object`, and cache the result
+in a local rather than re-dereferencing. `?.` is fine on plain managed types (`Profile`, `Memory`,
+`HealthController`) once the Unity object holding them has been checked.
+
 ## Traps worth keeping
 
 - **`CompanionTuning` was deleted deliberately.** It overrode aggro range, looting and self-care on

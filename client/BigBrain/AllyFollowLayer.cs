@@ -268,24 +268,50 @@ namespace soloSquadmate.BigBrain
         {
             try
             {
-                if (BotOwner?.Mover != null && BotOwner.Mover.Sprinting)
+                // NEVER `BotOwner?.Mover` here. C#'s ?. tests for *real* null, while a destroyed
+                // Unity object is not real-null - it is a live C# reference wrapping a freed native
+                // pointer, and only UnityEngine.Object's overloaded == reports it as null. So ?.
+                // sails past a destroyed BotOwner and the following native call reads freed memory.
+                //
+                // That is not theoretical: this method is what BigBrain calls at raid teardown, and
+                // Mover.Sprinting is native-backed. It crashed EFT on raid end with an access
+                // violation (0xc0000005) in UnityPlayer.dll on 2026-08-11, with nothing in any
+                // managed log - a native AV unwinds no C# stack, so the try/catch below cannot see
+                // it either. The == null check is the entire fix.
+                if (BotOwner == null)
                 {
-                    BotOwner.Mover.Sprint(false, false);
+                    return;
+                }
+
+                BotMover mover = BotOwner.Mover;
+                if (mover != null && mover.Sprinting)
+                {
+                    mover.Sprint(false, false);
                 }
             }
             catch
             {
                 // Bot may already be despawning; nothing useful to do.
             }
-
-            _commandedTarget = null;
-            base.Stop();
+            finally
+            {
+                _commandedTarget = null;
+                base.Stop();
+            }
         }
 
         public override void Update(CustomLayer.ActionData data)
         {
+            // Same lifetime trap as Stop(): == null is Unity-aware, ?. is not. Both the bot and the
+            // player can be destroyed mid-teardown while this action is still the active one.
             Player? boss = CompanionSpawner.Boss;
-            if (boss == null || BotOwner?.Mover == null)
+            if (boss == null || BotOwner == null)
+            {
+                return;
+            }
+
+            BotMover mover = BotOwner.Mover;
+            if (mover == null)
             {
                 return;
             }
@@ -296,9 +322,9 @@ namespace soloSquadmate.BigBrain
                 float distance = Vector3.Distance(BotOwner.Position, target);
 
                 bool shouldSprint = distance > SprintDistance;
-                if (BotOwner.Mover.Sprinting != shouldSprint)
+                if (mover.Sprinting != shouldSprint)
                 {
-                    BotOwner.Mover.Sprint(shouldSprint, false);
+                    mover.Sprint(shouldSprint, false);
                 }
 
                 bool targetMoved = _commandedTarget == null

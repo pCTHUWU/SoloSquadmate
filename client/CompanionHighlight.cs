@@ -111,7 +111,18 @@ namespace soloSquadmate
                     continue;
                 }
 
-                PlayerBody? playerBody = companion.GetPlayer?.PlayerBody;
+                // Not `companion.GetPlayer?.PlayerBody`. C#'s ?. tests for real null, but a
+                // destroyed Unity object is not real-null - only UnityEngine.Object's overloaded
+                // == reports it as such. This runs every frame including through raid teardown,
+                // and it ends in renderer.isVisible, which is native. Getting this wrong is how
+                // 0.3.0 crashed EFT on raid end with an access violation in UnityPlayer.dll.
+                Player player = companion.GetPlayer;
+                if (player == null)
+                {
+                    continue;
+                }
+
+                PlayerBody? playerBody = player.PlayerBody;
                 if (playerBody == null)
                 {
                     continue;

@@ -75,9 +75,16 @@ namespace soloSquadmate
             for (int i = _companions.Count - 1; i >= 0; i--)
             {
                 BotOwner companion = _companions[i];
-                bool dead = companion == null
-                    || companion.IsDead
-                    || companion.GetPlayer?.HealthController?.IsAlive == false;
+
+                // == null rather than ?. throughout: a destroyed Unity object is not real-null, so
+                // ?. would walk straight into it. This runs every frame, teardown included.
+                bool dead = companion == null || companion.IsDead;
+
+                if (!dead)
+                {
+                    Player player = companion.GetPlayer;
+                    dead = player == null || player.HealthController?.IsAlive == false;
+                }
 
                 if (!dead)
                 {

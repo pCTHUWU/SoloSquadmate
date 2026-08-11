@@ -124,7 +124,15 @@ namespace soloSquadmate
                 return true;
             }
 
-            GameObject? playerObject = bot.GetPlayer?.gameObject;
+            // == null rather than ?.: ?. tests real null and would step into a destroyed Player,
+            // and .gameObject is native.
+            Player player = bot.GetPlayer;
+            if (player == null)
+            {
+                return false;
+            }
+
+            GameObject? playerObject = player.gameObject;
             return playerObject != null && playerObject.GetComponent(componentType) != null;
         }
 
