@@ -9,7 +9,10 @@ dotnet build "C:\Claude Code\SoloSquadmate\server\SoloSquadmate.Server.csproj" -
 ```
 
 `libs/` is gitignored, so a fresh clone needs those game assemblies re-copied from `C:\SPT`
-before it will build. The frozen 0.1.0 tree is archived at `..\SoloSquadmate-0.1.0-archive`.
+before it will build. `.\restore-libs.ps1` does that, reading the names out of the `.csproj`
+HintPaths so it cannot drift from what the project actually references
+(`-SptPath D:\SPT` if the game lives elsewhere). The frozen 0.1.0 tree is archived at
+`..\SoloSquadmate-0.1.0-archive`.
 
 ## Behaviour notes
 

@@ -27,7 +27,7 @@ public class SoloSquadmateServerPlugin(ISptLogger<SoloSquadmateServerPlugin> log
 {
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
-        logger.Info("SoloSquadmate server mod loaded");
+        logger.Info($"SoloSquadmate server mod loaded (build {BuildStamp.Value})");
         return Task.CompletedTask;
     }
 }

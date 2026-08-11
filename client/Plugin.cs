@@ -121,7 +121,7 @@ namespace soloSquadmate
 
             BigBrain.CompanionFollowLayer.Register();
 
-            Log.LogInfo("SoloSquadmate 0.2.0 loaded.");
+            Log.LogInfo($"SoloSquadmate 0.2.0 loaded. (build {BuildStamp.Value})");
         }
 
         private void Update()
