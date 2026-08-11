@@ -102,12 +102,12 @@ central assumption did not hold for that role.
 
 Deleted rather than left behind switches, so nothing implies a feature that no longer exists:
 `CompanionFollowLayer`, `CompanionSuppression`, `CompanionScavenging`, `CompanionWatchdog`,
-`CompanionCallouts`, `CompanionHighlight`, `SpottedEnemyIndicators`, `FriendlyLane`,
-`CompanionTuning`, `CompanionCorpseDiagnostics`, `CompanionFireSafetyPatch`,
-`CompanionCorpseLootPatch`, `LootingBotsIntegration`, `SainIntegration`.
+`CompanionCallouts`, `SpottedEnemyIndicators`, `FriendlyLane`, `CompanionTuning`,
+`CompanionCorpseDiagnostics`, `CompanionFireSafetyPatch`, `CompanionCorpseLootPatch`,
+`LootingBotsIntegration`, `SainIntegration`.
 
-`CompanionHighlight` and `DynamicMapsIntegration` were cut with them and then restored, once it
-was clear that an ally which no longer follows you is an ally you cannot find.
+`CompanionHighlight` and `DynamicMapsIntegration` were cut alongside them and then restored, once
+it was clear that an ally which no longer follows you is an ally you cannot find.
 
 The F12 menu is correspondingly smaller: **Enabled, Ally Count, Ally Difficulty, Ally 1–4 Role,
 Show On Dynamic Maps, Highlight Allies.** Gone with their features: Start Follow Distance,
