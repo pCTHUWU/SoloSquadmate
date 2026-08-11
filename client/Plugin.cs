@@ -11,6 +11,9 @@ namespace soloSquadmate
     // vanilla brain behaviour. It stays declared so BepInEx loads SAIN first, which is what lets
     // SainAllyCheck see whether SAIN actually took each ally.
     [BepInDependency("me.sol.sain", BepInDependency.DependencyFlags.SoftDependency)]
+    // Hard: the follow layer is registered through BigBrain's BrainManager, and SAIN requires
+    // BigBrain anyway, so there is no configuration where this mod is useful without it.
+    [BepInDependency("xyz.drakia.bigbrain")]
     public class Plugin : BaseUnityPlugin
     {
         public static ManualLogSource? Log;
@@ -121,6 +124,12 @@ namespace soloSquadmate
 
             HarmonyInstance = new Harmony("local.solosquadmate");
             HarmonyInstance.PatchAll(typeof(Plugin).Assembly);
+
+            // In Awake rather than at raid start: BigBrain builds a bot's layer set when the brain
+            // is created, so a layer registered later would miss bots that already exist. The soft
+            // dependency on SAIN above is what makes this safe - SAIN's Awake has run by now, so
+            // its loaded preset is readable and the layer can sit just below its combat layers.
+            BigBrain.AllyFollowLayer.Register();
 
             Log.LogInfo($"SoloSquadmate 0.3.0 loaded. (build {BuildStamp.Value})");
         }

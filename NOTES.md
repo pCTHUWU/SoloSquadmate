@@ -51,9 +51,10 @@ layer *by brain name*, so a role whose brain was not registered spawned an ally 
 and then completely ignored you. Bosses were excluded for the same reason — their dedicated combat
 layers (`BossKillaLayer`, `BossTagillaMainLayer`, the Gluhar hierarchy) outranked the follow layer.
 
-None of that applies now — and the either/or it implied turned out to be false. See "The leash"
-below: an ally can run entirely on SAIN and still stay near you, because the two are not actually
-in competition once you stop thinking in layers.
+None of that applies now — and the either/or it implied turned out to be false, though not in the
+way first assumed. An ally can run entirely on SAIN and still stay near you, via two separate
+mechanisms for two separate windows: `AllyFollowLayer` moves it when SAIN is idle, and
+`SainMoverRedirect` shortens SAIN's own destinations when it is not. Neither outranks SAIN.
 
 The outline and the Dynamic Maps marker came back after being cut for the same reason. Even
 leashed, an ally is not glued to you, and they are how you find it.
@@ -74,6 +75,37 @@ config could not show you, and the toggle is the honest version of that choice.
 
 The toggle governs **Random only**. A boss set explicitly on a slot always spawns, which is what
 makes "off" mean "don't surprise me" rather than "ban bosses".
+
+## SAIN does nothing out of combat — the gap that cost a raid
+
+Worth stating plainly because it was got wrong once: **SAIN only registers combat layers.**
+`BigBrainHandler` adds `CombatSoloLayer` (20), `CombatSquadLayer` (22), `SAINAvoidThreatLayer`
+(80), `ExtractLayer` (24) and `DebugLayer` (99) — and `CombatSoloLayer.IsActive()` returns false
+unless `_currentDecision != ECombatDecision.None`. Out of combat SAIN has **no opinion at all**
+and the bot falls back to its vanilla brain.
+
+That is fine for a scav with a patrol assignment. It is not fine for a *follower*-type role —
+`followerBully`, the Gluhar guards — whose vanilla brain follows a boss **bot**. The player is not
+one, so the ally has nothing to follow and stands where it spawned. Observed 2026-08-11: a
+`followerBully` ally stood still for an entire raid, with `SAIN is driving 'X'` in the log the
+whole time. SAIN *was* driving it. SAIN simply had nothing to say.
+
+`SainMoverRedirect` cannot cover this, and that is not a bug in it: it clamps destinations SAIN
+has already chosen, so it can shorten a move but never start one.
+
+`AllyFollowLayer` fills exactly that window, and only it. It registers one below SAIN's lowest
+combat layer — **read from `SAINPlugin.LoadedPreset.GlobalSettings.General.Layers` rather than
+hardcoded**, because those priorities are user-editable and assuming 20 would silently outrank
+SAIN for anyone who lowered them. That chain mixes properties and fields (property, property,
+field, field, int field), so the walker handles both at every hop; assuming properties throughout
+reads as "SAIN not found" and falls back.
+
+The layer does one thing: walk to the player. No combat, no cover, no looting, no stuck recovery.
+The moment SAIN wants the bot, BigBrain picks SAIN and this goes dormant.
+
+**Hysteresis matters here.** Starting and stopping on the same threshold makes a follower flicker
+between this layer and the vanilla one every few metres, which reads as stuttering — so it follows
+until well inside the leash (half of it) rather than until merely inside.
 
 ## The leash, and why it does not contradict "SAIN drives"
 

@@ -150,6 +150,20 @@ namespace soloSquadmate
             [CompanionRole.BirdEye]        = new RoleInfo("followerBirdEye", "BirdEye", false, isBoss: true),
         };
 
+        /// <summary>
+        /// Every brain the follow layer must attach to. BigBrain attaches by brain name, so a role
+        /// missing here produces an ally that is friendly and then never comes back to you.
+        /// Registering the full set unconditionally is safe: the layer's IsActive() rejects any bot
+        /// that is not one of ours, so the scavs, guards and bosses already in the raid are
+        /// untouched regardless of which roles you picked.
+        ///
+        /// This includes the boss brains. A boss ally is subject to the same leash as any other.
+        /// </summary>
+        public static List<string> AllBrains()
+        {
+            return _roles.Values.Select(r => r.Brain).Distinct().ToList();
+        }
+
         private static readonly System.Random _rng = new System.Random();
 
         /// <summary>
