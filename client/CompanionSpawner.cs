@@ -50,8 +50,8 @@ namespace soloSquadmate
         /// spawn companions (TrySpawnCompanions would keep seeing the previous ones).
         /// </summary>
         /// <summary>
-        /// Drops a companion from squad tracking (used when one dies), so map markers,
-        /// highlights and combat helpers stop treating it as an active squadmate.
+        /// Drops an ally from squad tracking, so threat sharing and the indicator shim stop
+        /// treating it as active.
         /// </summary>
         public static void RemoveCompanion(BotOwner companion)
         {
@@ -61,7 +61,32 @@ namespace soloSquadmate
             }
 
             _companions.Remove(companion);
-            DynamicMapsIntegration.RemoveMarkerFor(companion);
+        }
+
+        /// <summary>
+        /// Drops dead allies from tracking. This used to be the stuck watchdog's job; the watchdog
+        /// is gone but the reaping is not optional - <see cref="Companions"/> is iterated every
+        /// frame by threat sharing and by the indicator shim, and without this it accumulates
+        /// corpses for the rest of the raid.
+        /// </summary>
+        public static void ReapDead()
+        {
+            for (int i = _companions.Count - 1; i >= 0; i--)
+            {
+                BotOwner companion = _companions[i];
+                bool dead = companion == null
+                    || companion.IsDead
+                    || companion.GetPlayer?.HealthController?.IsAlive == false;
+
+                if (!dead)
+                {
+                    continue;
+                }
+
+                string name = companion?.Profile?.Nickname ?? "Ally";
+                _companions.RemoveAt(i);
+                Plugin.Log?.LogInfo($"[SoloSquadmate] Ally '{name}' died; removing from squad tracking.");
+            }
         }
 
         public static void ResetForNewRaid()
@@ -71,13 +96,8 @@ namespace soloSquadmate
             _companions.Clear();
             _companionProfileIds.Clear();
             Boss = null;
-            CompanionHighlight.Instance.Reset();
             CompanionThreatSharing.Reset();
-            SpottedEnemyIndicators.Reset();
-            CompanionWatchdog.Reset();
-            CompanionCallouts.Reset();
-            CompanionSuppression.Reset();
-            CompanionScavenging.Reset();
+            SainAllyCheck.Reset();
         }
 
         public static void TrySpawnCompanions(Player localPlayer, BotsController controller)
@@ -329,7 +349,11 @@ namespace soloSquadmate
                 bot.GetPlayer.ActiveHealthController.RestoreFullHealth();
 
                 ApplyGroupId(bot, boss);
-                CompanionTuning.Apply(bot);
+
+                // No CompanionTuning here any more. It used to override aggro range, looting and
+                // self-care on the spawned bot; those are exactly the decisions SAIN is now left
+                // to make from its own settings, and overriding them behind its back was the
+                // opposite of "SAIN drives the ally".
 
                 if (!_companions.Contains(bot))
                 {
@@ -338,7 +362,7 @@ namespace soloSquadmate
 
                 // Deferred: SAIN attaches its component from its own spawn controller, which may
                 // not have run yet.
-                SainIntegration.QueueCompanionCheck(bot);
+                SainAllyCheck.Queue(bot);
 
                 // Recorded separately from _companions because that list loses the bot on death,
                 // which is the moment its corpse needs to be recognisable as an ally's.

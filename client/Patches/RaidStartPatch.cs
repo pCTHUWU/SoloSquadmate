@@ -30,12 +30,12 @@ namespace soloSquadmate.Patches
                 Plugin.Log?.LogInfo($"[SoloSquadmate] Raid started for {player.Profile?.Nickname}, side={player.Side}");
                 CompanionSpawner.ResetForNewRaid();
                 CompanionSpawner.TrySpawnCompanions(player, __instance);
-                DynamicMapsIntegration.TryRegisterOnce();
 
-                // Done here rather than in Awake so the other mods are guaranteed loaded.
+                // Done here rather than in Awake so the other mods are guaranteed loaded. Both of
+                // these are defensive shims rather than AI: they stop another installed mod
+                // mistreating an ally. Neither competes with SAIN for control of the bot.
                 AccessibilityIndicatorsIntegration.TryPatchOnce(Plugin.HarmonyInstance);
                 RoamingBotsIntegration.TryPatchOnce(Plugin.HarmonyInstance);
-                LootingBotsIntegration.TryPatchOnce(Plugin.HarmonyInstance);
             }
             catch (Exception ex)
             {

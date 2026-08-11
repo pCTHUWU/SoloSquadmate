@@ -4,7 +4,7 @@
         <OutputType>Library</OutputType>
         <RootNamespace>soloSquadmate</RootNamespace>
         <AssemblyName>SoloSquadmate</AssemblyName>
-        <Version>0.2.0</Version>
+        <Version>0.3.0</Version>
         <LangVersion>latest</LangVersion>
         <Nullable>enable</Nullable>
         <NoWarn>$(NoWarn);CS0618;CS0649;CS8600;CS8601;CS8602;CS8604;CS8618;CS8620;CS8625</NoWarn>
@@ -25,14 +25,12 @@
         <Reference Include="Comfort">
             <HintPath>libs\Comfort.dll</HintPath>
         </Reference>
+        <!-- Not referenced by name anywhere in this project, and still required: Player implements
+             Dissonance's IDissonancePlayer, so any code path touching a Player (BotsGroup.AddAlly,
+             the group build) needs the interface resolvable. Removing it on a "no textual
+             references" grep breaks the build. -->
         <Reference Include="DissonanceVoip">
             <HintPath>libs\DissonanceVoip.dll</HintPath>
-        </Reference>
-        <Reference Include="DrakiaXYZ-BigBrain">
-            <HintPath>libs\DrakiaXYZ-BigBrain.dll</HintPath>
-        </Reference>
-        <Reference Include="DynamicMaps">
-            <HintPath>libs\DynamicMaps.dll</HintPath>
         </Reference>
         <Reference Include="Newtonsoft.Json">
             <HintPath>libs\Newtonsoft.Json.dll</HintPath>

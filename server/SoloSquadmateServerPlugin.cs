@@ -13,7 +13,7 @@ public sealed class SoloSquadmateServerMetadata : IModMetadata
     public string Name { get; init; } = "SoloSquadmate Server";
     public string Author { get; init; } = "local";
     public List<string>? Contributors { get; init; }
-    public Version Version { get; init; } = new("0.2.0");
+    public Version Version { get; init; } = new("0.3.0");
     public Range SptVersion { get; init; } = new(">=4.0.0 <5.0.0");
     public bool HasPrepatcher { get; init; } = false;
     public List<string>? Incompatibilities { get; init; }

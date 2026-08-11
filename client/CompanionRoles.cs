@@ -42,18 +42,24 @@ namespace soloSquadmate
     }
 
     /// <summary>
-    /// Maps a role onto the two things the rest of the mod needs: the WildSpawnType name the server
-    /// generates from, and the brain name the follow layer must be registered against.
+    /// Maps a role onto the WildSpawnType name the server generates from, plus the brain that role
+    /// ends up with.
     ///
-    /// The brain name is the constraint that shapes this whole feature. BigBrain attaches a custom
-    /// layer by brain name, so a role whose brain isn't registered spawns a companion that is
-    /// friendly and then completely ignores you. The names come from each strategy class's
-    /// ShortName() in Assembly-CSharp - they are not derivable from the role name (followerBully
-    /// reports "FollowerBully" but followerKolontaySecurity reports "KolonSec").
+    /// The brain used to matter because a custom BigBrain follow layer had to be registered against
+    /// it, and a role whose brain was not registered spawned an ally that ignored you. That layer is
+    /// gone as of 0.3.0 - SAIN drives the ally - so the brain now matters for a different reason:
+    /// it decides which of SAIN's behaviour sets applies, and whether SAIN takes the bot at all.
+    /// SAIN destroys its own component for a bot whose brain its preset does not cover, which is
+    /// what <see cref="SainAllyCheck"/> exists to report.
     ///
-    /// True bosses are deliberately absent. Their strategies carry dedicated combat layers
-    /// (BossKillaLayer, BossTagillaMainLayer, the Gluhar hierarchy) that may outrank the follow
-    /// layer, so they would spawn as squadmates that hold their own ground instead of following.
+    /// The names come from each strategy class's ShortName() in Assembly-CSharp - they are not
+    /// derivable from the role name (followerBully reports "FollowerBully" but
+    /// followerKolontaySecurity reports "KolonSec").
+    ///
+    /// True bosses are still absent, but the original reason no longer applies: they were excluded
+    /// because their dedicated combat layers (BossKillaLayer, BossTagillaMainLayer, the Gluhar
+    /// hierarchy) outranked the follow layer. With no follow layer to outrank, nothing structural
+    /// stops them - they are simply untested as allies.
     /// </summary>
     internal static class CompanionRoles
     {
@@ -69,7 +75,11 @@ namespace soloSquadmate
             /// <summary>WildSpawnType name, sent to the server mod verbatim.</summary>
             public string SpawnType { get; }
 
-            /// <summary>BaseBrain.ShortName() for this role's strategy.</summary>
+            /// <summary>
+            /// BaseBrain.ShortName() for this role's strategy. Kept as documentation of what each
+            /// role actually yields: it is the name to compare against SAIN's log when SAIN
+            /// declines a bot, and the reason two roles can behave alike despite different kit.
+            /// </summary>
             public string Brain { get; }
 
             public bool IsPmc { get; }
@@ -90,16 +100,6 @@ namespace soloSquadmate
             [CompanionRole.KolontayGuard]  = new RoleInfo("followerKolontaySecurity", "KolonSec", false),
             [CompanionRole.ShturmanGuard]  = new RoleInfo("followerKojaniy", "FollowerKojaniy", false),
         };
-
-        /// <summary>
-        /// Every brain the follow layer must attach to. Registering all of them unconditionally is
-        /// safe: the layer's IsActive() returns false for any bot that isn't one of ours, so other
-        /// scavs and guards in the raid are unaffected regardless of what roles you picked.
-        /// </summary>
-        public static List<string> AllBrains()
-        {
-            return _roles.Values.Select(r => r.Brain).Distinct().ToList();
-        }
 
         private static readonly System.Random _rng = new System.Random();
 
