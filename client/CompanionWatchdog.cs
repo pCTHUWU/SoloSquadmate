@@ -25,6 +25,14 @@ namespace soloSquadmate
             public float BestDistanceToBoss;
 
             /// <summary>
+            /// Where the companion stood when progress was last credited. Distinct from
+            /// <see cref="LastPosition"/>, which tracks the previous tick: net ground covered has to
+            /// be measured across the whole stuck window, because that is the only span over which
+            /// shuffling and travelling look different.
+            /// </summary>
+            public Vector3 ProgressAnchor;
+
+            /// <summary>
             /// Least distance left on the companion's *own* path since it last made real progress.
             /// Gap-to-player cannot tell a wedged companion from one chasing a player who keeps
             /// outpacing it; the path's remaining distance can, because it is measured against a
@@ -63,6 +71,15 @@ namespace soloSquadmate
 
         /// <summary>How much the path's remaining distance must fall to count as real progress.</summary>
         private const float PathProgressDistance = 1f;
+
+        /// <summary>
+        /// Net ground a companion must cover across the stuck window to count as travelling.
+        ///
+        /// Sized off what the two states actually do over <see cref="StuckSeconds"/>: a bot on foot
+        /// covers 12-30m in six seconds, while one wedged on geometry stays inside a couple of
+        /// metres of where it started no matter how long it shuffles. 8m sits clear of both.
+        /// </summary>
+        private const float TravelDistance = 8f;
 
         /// <summary>
         /// Re-pathing is tried this many times before falling back to a teleport.
@@ -178,6 +195,7 @@ namespace soloSquadmate
                 _movement[id] = new MovementRecord
                 {
                     LastPosition = position,
+                    ProgressAnchor = position,
                     LastProgressAt = Time.time,
                     BestDistanceToBoss = distanceToBoss,
                 };
@@ -199,6 +217,7 @@ namespace soloSquadmate
             if (!shouldBeMoving)
             {
                 record.LastPosition = position;
+                record.ProgressAnchor = position;
                 record.LastProgressAt = Time.time;
                 record.BestDistanceToBoss = distanceToBoss;
                 record.BestDistDestination = NoPathDistance;
@@ -246,9 +265,26 @@ namespace soloSquadmate
                 && record.BestDistDestination < NoPathDistance
                 && distDestination < record.BestDistDestination - PathProgressDistance;
 
-            if ((moved && closing) || pathAdvancing)
+            // ...and that path test only fires while a *single* path survives two checks, which is
+            // rarer than it looks: the follow layer retargets a moving player every few seconds, so
+            // samePath is usually false and the baseline below is re-raised each time the route
+            // grows. With closing already impossible against a player walking away, a companion
+            // following perfectly well could be credited with nothing at all and escalated on a
+            // timer - 27 stuck reports and 6 teleports across two raids on 2026-08-10, every single
+            // one of them logged moving=True on a live path whose remaining distance was *rising*
+            // (216m, 222m, 231m on one escalation: the gap growing because the player was faster).
+            //
+            // Net ground covered is the signal neither of the other two can supply, because it is
+            // measured against neither the player nor a path - both of which move out from under
+            // the test - but against where this companion itself stood when it was last credited.
+            // Travelling and wedged separate cleanly over the stuck window. A companion walking the
+            // wrong way is still not stuck, and teleporting it would be the wrong repair.
+            bool travelled = Vector3.Distance(record.ProgressAnchor, position) > TravelDistance;
+
+            if ((moved && closing) || pathAdvancing || travelled)
             {
                 record.LastPosition = position;
+                record.ProgressAnchor = position;
                 record.LastProgressAt = Time.time;
                 record.BestDistanceToBoss = distanceToBoss;
                 record.BestDistDestination = hasPath ? distDestination : NoPathDistance;
@@ -299,6 +335,7 @@ namespace soloSquadmate
                 Plugin.Log?.LogInfo(
                     $"[SoloSquadmate] Companion '{name}' was stuck; teleported to you as a last resort. [{movementAtTeleport}]");
                 record.LastPosition = companion.Position;
+                record.ProgressAnchor = companion.Position;
                 record.LastProgressAt = Time.time;
                 record.BestDistanceToBoss = Vector3.Distance(companion.Position, boss.Position);
                 record.BestDistDestination = NoPathDistance;
