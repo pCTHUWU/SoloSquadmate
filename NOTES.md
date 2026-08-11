@@ -51,11 +51,12 @@ layer *by brain name*, so a role whose brain was not registered spawned an ally 
 and then completely ignored you. Bosses were excluded for the same reason — their dedicated combat
 layers (`BossKillaLayer`, `BossTagillaMainLayer`, the Gluhar hierarchy) outranked the follow layer.
 
-None of that applies now. **The consequence is that allies do not follow you** — they fight their
-own war wherever SAIN takes them. That is the intended trade, not a regression.
+None of that applies now — and the either/or it implied turned out to be false. See "The leash"
+below: an ally can run entirely on SAIN and still stay near you, because the two are not actually
+in competition once you stop thinking in layers.
 
-It is also why the outline and the Dynamic Maps marker came back after being cut. While allies
-stuck to you they were a convenience; now that they wander, they are the only way to find one.
+The outline and the Dynamic Maps marker came back after being cut for the same reason. Even
+leashed, an ally is not glued to you, and they are how you find it.
 
 **Bosses joined the roster in 0.3.0** for the same reason the follow layer's removal allowed —
 nothing outranks anything any more. Spawn types are verified against `EFT.WildSpawnType` in the
@@ -73,6 +74,48 @@ config could not show you, and the toggle is the honest version of that choice.
 
 The toggle governs **Random only**. A boss set explicitly on a slot always spawns, which is what
 makes "off" mean "don't surprise me" rather than "ban bosses".
+
+## The leash, and why it does not contradict "SAIN drives"
+
+Referenced from **MiyakoCarryService**, which solves this far more elaborately. Their model is
+worth knowing: the ally is always in a commanded state (`ShouldFollowMe`, `ShouldKeepFormation`,
+`ShouldHoldPosition`, `ShouldGoToPoint`, `ShouldEscort`, …), combat happens *inside* that state
+rather than suspending it, and their own `McsFightLayer` keeps the bot in a 2–20m band **while
+fighting**. That last part is exactly where 0.2.0 differed: our watchdog disabled the leash when
+`inCombat`, on the reasoning that pulling a bot out of a fight it was winning would be wrong. That
+one exemption is the whole difference between "stays with you" and "wanders off".
+
+Their real trick, and what is borrowed here, is that they never out-rank SAIN. They **intercept its
+mover** — prefixes on `SAINMoverClass.RunToPoint` / `WalkToPoint` that rewrite the `ref Vector3
+point` in place, plus cancels on the `ByWay` variants, `DogFightMove` and
+`PlayerMovementController.SetTargetMoveDirection`. SAIN keeps target selection, shooting,
+suppression, cover evaluation and pathing. Only the endpoint moves.
+
+`SainMoverRedirect` does the minimum version of that: two prefixes, no cancels, one clamp.
+
+**Where this deliberately diverges from Miyako.** They redirect *every* move command to a point
+beside the player while in a follow state, which is what makes their allies tight escorts. Here the
+destination is only touched when it falls **outside** the leash — inside it, SAIN's point is used
+untouched, so flanking, breaking contact and repositioning to cover all work exactly as SAIN
+intends. Overriding a destination that was already acceptable would be fighting SAIN for nothing.
+When it is outside, the endpoint is pulled back **along the same bearing** rather than snapped to
+the player, because the direction SAIN chose still carries its intent.
+
+Two details that are load-bearing rather than incidental:
+
+- The prefix binds `point` **by parameter name**, which is why one method serves both hooks even
+  though `RunToPoint` carries an extra `ESprintUrgency`. Verified against the deployed DLL: both
+  have exactly one overload and both name their first parameter `point`. A rename upstream would
+  silently unbind it.
+- The clamp is **navmesh-sampled**, and falls back to leaving SAIN's original point alone if
+  sampling fails. An unreachable clamped point is worse than no clamp — the bot paths to nothing
+  and stalls, which is the stuck-ally bug rebuilt from scratch.
+
+Everything resolves by name at runtime because SAIN is a soft dependency with no compile-time
+reference. A rename means "no interception", so every failure path logs loudly at startup instead
+of leaving you to infer it from allies drifting away.
+`scratchpad/verify-mover-hooks.ps1` in the session that built this checks the whole chain against
+the deployed DLL; the same job is what `refcheck.ps1` does for a port.
 
 ## SainAllyCheck is load-bearing, not a diagnostic nicety
 
@@ -114,8 +157,10 @@ Deleted rather than left behind switches, so nothing implies a feature that no l
 it was clear that an ally which no longer follows you is an ally you cannot find.
 
 The F12 menu is correspondingly smaller: **Enabled, Ally Count, Ally Difficulty, Ally 1–4 Role,
-Random Includes Bosses, Show On Dynamic Maps, Highlight Allies.** Gone with their features:
-Start Follow Distance, Recall Distance, Companion Looting, Allies Lootable.
+Random Includes Bosses, Keep Allies Near You, Max Distance From You, Show On Dynamic Maps,
+Highlight Allies.** Gone with their features: Recall Distance, Companion Looting, Allies Lootable.
+Start Follow Distance returned as Max Distance From You, which is a different quantity — it caps
+where SAIN may send an ally rather than deciding when a follow layer takes over.
 
 `SainIntegration` went with the follow layer — most of it computed a layer priority below SAIN's
 lowest combat layer, which is meaningless without a layer. Its one durable part, the per-ally SAIN

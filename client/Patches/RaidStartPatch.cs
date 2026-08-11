@@ -32,11 +32,15 @@ namespace soloSquadmate.Patches
                 CompanionSpawner.TrySpawnCompanions(player, __instance);
                 DynamicMapsIntegration.TryRegisterOnce();
 
-                // Done here rather than in Awake so the other mods are guaranteed loaded. Both of
-                // these are defensive shims rather than AI: they stop another installed mod
+                // Done here rather than in Awake so the other mods are guaranteed loaded. The first
+                // two are defensive shims rather than AI: they stop another installed mod
                 // mistreating an ally. Neither competes with SAIN for control of the bot.
                 AccessibilityIndicatorsIntegration.TryPatchOnce(Plugin.HarmonyInstance);
                 RoamingBotsIntegration.TryPatchOnce(Plugin.HarmonyInstance);
+
+                // The leash. Also not a competing AI - it edits the endpoint of a move SAIN has
+                // already decided on, and only when that endpoint falls outside the leash.
+                SainMoverRedirect.TryPatchOnce(Plugin.HarmonyInstance);
             }
             catch (Exception ex)
             {

@@ -23,6 +23,8 @@ namespace soloSquadmate
         public static ConfigEntry<CompanionRole> Companion3Role = null!;
         public static ConfigEntry<CompanionRole> Companion4Role = null!;
         public static ConfigEntry<bool> RandomIncludesBosses = null!;
+        public static ConfigEntry<bool> KeepAlliesNear = null!;
+        public static ConfigEntry<float> MaxDistanceFromYou = null!;
         public static ConfigEntry<bool> ShowOnDynamicMaps = null!;
         public static ConfigEntry<bool> HighlightCompanion = null!;
 
@@ -78,6 +80,29 @@ namespace soloSquadmate
                     + "Off, it picks from the original 12 PMC, raider, rogue, sniper and guard "
                     + "roles only. Either way the pool is unweighted, and either way a boss you "
                     + "set explicitly on a slot still spawns - this only governs Random.");
+
+            KeepAlliesNear = Config.Bind(
+                "Follow",
+                "Keep Allies Near You",
+                true,
+                "Stop allies wandering off, without taking any decision away from SAIN. SAIN still "
+                    + "chooses targets, when to shoot, when to take cover and how to path - this "
+                    + "only shortens a destination that would have taken the ally further from you "
+                    + "than the distance below. Off means SAIN is completely unconstrained and "
+                    + "allies fight their own war wherever it leads.");
+
+            MaxDistanceFromYou = Config.Bind(
+                "Follow",
+                "Max Distance From You",
+                50f,
+                new ConfigDescription(
+                    "How far (meters) an ally may be sent from you. Inside this, SAIN's destination "
+                        + "is used untouched, so it can flank, break contact and reposition freely. "
+                        + "Outside it, the destination is pulled back along the same bearing rather "
+                        + "than snapping the ally to your feet. Low values fight SAIN's tactics and "
+                        + "produce a bot that hugs you; high values let it drift far enough to be "
+                        + "fighting a different battle.",
+                    new AcceptableValueRange<float>(15f, 200f)));
 
             // Restored in 0.3.0 after being cut with the rest of the visuals. They matter more now
             // than they did: allies no longer follow you, so knowing where one is stopped being a
