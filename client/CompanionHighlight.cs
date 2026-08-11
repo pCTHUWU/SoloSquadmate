@@ -143,7 +143,7 @@ namespace soloSquadmate
                 if (!_loadFailureLogged)
                 {
                     _loadFailureLogged = true;
-                    Plugin.Log?.LogWarning($"[SoloSquadmate:dev] Companion outline unavailable: EFT shader '{NativeShaderName}' was not found.");
+                    Plugin.Log?.LogWarning($"[SoloSquadmate] Companion outline unavailable: EFT shader '{NativeShaderName}' was not found.");
                 }
 
                 return false;

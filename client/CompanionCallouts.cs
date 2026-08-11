@@ -47,7 +47,7 @@ namespace soloSquadmate
 
         public static void Tick()
         {
-            if (!Plugin.EnableCallouts.Value || CompanionSpawner.Companions.Count == 0)
+            if (!Tuning.EnableCallouts || CompanionSpawner.Companions.Count == 0)
             {
                 return;
             }
@@ -75,7 +75,7 @@ namespace soloSquadmate
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogWarning("[SoloSquadmate:dev] Callout scan failed.");
+                Plugin.Log?.LogWarning("[SoloSquadmate] Callout scan failed.");
                 Plugin.Log?.LogWarning(ex.Message);
             }
         }
@@ -171,7 +171,7 @@ namespace soloSquadmate
         /// </summary>
         public static void SayRegrouping(BotOwner companion)
         {
-            if (!Plugin.EnableCallouts.Value || companion == null)
+            if (!Tuning.EnableCallouts || companion == null)
             {
                 return;
             }

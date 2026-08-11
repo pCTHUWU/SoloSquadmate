@@ -30,7 +30,7 @@ namespace soloSquadmate
 
             _attempted = true;
 
-            if (!Plugin.ExcludeCompanionsFromRoaming.Value)
+            if (!Tuning.ExcludeCompanionsFromRoaming)
             {
                 return;
             }
@@ -48,11 +48,11 @@ namespace soloSquadmate
                     target,
                     prefix: new HarmonyMethod(typeof(RoamingBotsIntegration), nameof(BlockCompanionRoaming)));
 
-                Plugin.Log?.LogInfo("[SoloSquadmate:dev] Salco's Roaming Bots detected; companions excluded from roaming so they keep following you.");
+                Plugin.Log?.LogInfo("[SoloSquadmate] Salco's Roaming Bots detected; companions excluded from roaming so they keep following you.");
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogWarning("[SoloSquadmate:dev] Could not exclude companions from Salco's Roaming Bots (non-fatal).");
+                Plugin.Log?.LogWarning("[SoloSquadmate] Could not exclude companions from Salco's Roaming Bots (non-fatal).");
                 Plugin.Log?.LogWarning(ex.Message);
             }
         }

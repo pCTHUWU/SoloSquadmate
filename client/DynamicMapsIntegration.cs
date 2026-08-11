@@ -21,7 +21,7 @@ namespace soloSquadmate
     /// </summary>
     internal sealed class CompanionMarkerProvider : IDynamicMarkerProvider
     {
-        private const string Category = "SoloSquadmate (dev) Companion";
+        private const string Category = "SoloSquadmate Companion";
         private const string ImagePath = "Markers/arrow.png";
         private static readonly Color MarkerColor = Color.cyan;
 
@@ -108,14 +108,14 @@ namespace soloSquadmate
                 var mapScreen = DynamicMaps.Plugin.Instance?.Map;
                 if (mapScreen == null)
                 {
-                    Plugin.Log?.LogInfo("[SoloSquadmate:dev] Dynamic Maps not ready yet, skipping marker integration for now.");
+                    Plugin.Log?.LogInfo("[SoloSquadmate] Dynamic Maps not ready yet, skipping marker integration for now.");
                     return;
                 }
 
                 var providersField = AccessTools.Field(mapScreen.GetType(), "_dynamicMarkerProviders");
                 if (providersField?.GetValue(mapScreen) is not IDictionary providers)
                 {
-                    Plugin.Log?.LogWarning("[SoloSquadmate:dev] Dynamic Maps provider registry not found; skipping marker integration.");
+                    Plugin.Log?.LogWarning("[SoloSquadmate] Dynamic Maps provider registry not found; skipping marker integration.");
                     return;
                 }
 
@@ -123,11 +123,11 @@ namespace soloSquadmate
                 providers[typeof(CompanionMarkerProvider)] = _provider;
                 _registered = true;
 
-                Plugin.Log?.LogInfo("[SoloSquadmate:dev] Registered companion marker with Dynamic Maps.");
+                Plugin.Log?.LogInfo("[SoloSquadmate] Registered companion marker with Dynamic Maps.");
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogWarning("[SoloSquadmate:dev] Failed to integrate with Dynamic Maps (non-fatal).");
+                Plugin.Log?.LogWarning("[SoloSquadmate] Failed to integrate with Dynamic Maps (non-fatal).");
                 Plugin.Log?.LogWarning(ex.Message);
             }
         }

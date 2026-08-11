@@ -15,6 +15,11 @@ namespace soloSquadmate.BigBrain
     /// </summary>
     internal sealed class CompanionFollowLayer : CustomLayer
     {
+        /// <summary>
+        /// Used only when SAIN is absent. Above vanilla's combat layers on purpose, so a companion
+        /// past the recall distance breaks off and comes back. With SAIN installed,
+        /// <see cref="SainIntegration"/> replaces this with a value below SAIN's combat layers.
+        /// </summary>
         private const float FollowLayerPriority = 70;
 
         private static bool _registered;
@@ -36,12 +41,14 @@ namespace soloSquadmate.BigBrain
             var brains = CompanionRoles.AllBrains();
             try
             {
-                BrainManager.AddCustomLayer(typeof(CompanionFollowLayer), brains, (int)FollowLayerPriority);
-                Plugin.Log?.LogInfo($"[SoloSquadmate:dev] Follow layer registered for {brains.Count} brain(s).");
+                int priority = SainIntegration.GetFollowLayerPriority((int)FollowLayerPriority);
+                BrainManager.AddCustomLayer(typeof(CompanionFollowLayer), brains, priority);
+                Plugin.Log?.LogInfo(
+                    $"[SoloSquadmate] Follow layer registered for {brains.Count} brain(s) at priority {priority}.");
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogError("[SoloSquadmate:dev] Failed to register CompanionFollowLayer");
+                Plugin.Log?.LogError("[SoloSquadmate] Failed to register CompanionFollowLayer");
                 Plugin.Log?.LogError(ex);
             }
         }
@@ -53,7 +60,7 @@ namespace soloSquadmate.BigBrain
         {
         }
 
-        public override string GetName() => "soloSquadmate.Follow.Dev";
+        public override string GetName() => "soloSquadmate.Follow";
 
         public override bool IsActive()
         {
@@ -82,8 +89,13 @@ namespace soloSquadmate.BigBrain
 
             // Past the recall distance, getting back to the player outranks whatever fight
             // the companion is in - otherwise it will happily chase a target across the map
-            // and leave the player alone. This layer sits above the combat layers, so
-            // returning true here genuinely pulls it out of the engagement.
+            // and leave the player alone.
+            //
+            // This only actually pulls the bot out of the engagement when this layer outranks the
+            // combat layers, which is true against vanilla but NOT against SAIN: with SAIN
+            // installed the layer registers below its combat layers on purpose, so SAIN keeps the
+            // bot while it has an enemy and the recall applies once SAIN releases it. Returning
+            // true here is still correct either way - it just may not win the arbitration.
             float recall = Mathf.Max(Plugin.RecallDistance.Value, Plugin.StartFollowDistance.Value);
             bool beyondRecall = sqrDist > recall * recall;
 
@@ -111,12 +123,12 @@ namespace soloSquadmate.BigBrain
             // While the player is actually in a fight the leash tightens, so companions
             // close in and support instead of wandering their full radius. Without this a
             // companion can be 29m away doing nothing while the player is being shot.
-            if (Plugin.CombatRegroup.Value && !inCombat && CompanionThreatSharing.IsBossInCombat())
+            if (Tuning.CombatRegroup && !inCombat && CompanionThreatSharing.IsBossInCombat())
             {
-                start = Mathf.Min(start, Plugin.CombatRegroupDistance.Value);
+                start = Mathf.Min(start, Tuning.CombatRegroupDistance);
             }
 
-            float stop = Mathf.Min(Plugin.StopFollowDistance.Value, start * 0.6f);
+            float stop = Mathf.Min(Tuning.StopFollowDistance, start * 0.6f);
             float threshold = _wasFollowing ? stop : start;
 
             bool tooFar = sqrDist > threshold * threshold;
@@ -126,7 +138,7 @@ namespace soloSquadmate.BigBrain
 
         public override Action GetNextAction()
         {
-            return new Action(typeof(CompanionFollowLogic), "soloSquadmate.Follow.Dev");
+            return new Action(typeof(CompanionFollowLogic), "soloSquadmate.Follow");
         }
 
         public override bool IsCurrentActionEnding()
@@ -217,7 +229,7 @@ namespace soloSquadmate.BigBrain
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogError("[SoloSquadmate:dev] CompanionFollowLogic.Update failed");
+                Plugin.Log?.LogError("[SoloSquadmate] CompanionFollowLogic.Update failed");
                 Plugin.Log?.LogError(ex);
             }
         }
@@ -230,7 +242,7 @@ namespace soloSquadmate.BigBrain
         /// </summary>
         private Vector3 GetFormationSlot(Player boss)
         {
-            if (!Plugin.UseFormation.Value)
+            if (!Tuning.UseFormation)
             {
                 return boss.Position;
             }
@@ -260,7 +272,7 @@ namespace soloSquadmate.BigBrain
             // Clamped below the stop distance so a slot never sits on the far side of the
             // player - otherwise a companion approaching from the front would run past you
             // to reach it.
-            float spacing = Mathf.Clamp(Plugin.FormationSpacing.Value, 2f, Plugin.StopFollowDistance.Value);
+            float spacing = Mathf.Clamp(Tuning.FormationSpacing, 2f, Tuning.StopFollowDistance);
 
             // Fan the slots across an arc behind the player rather than a full ring, so
             // companions don't try to stand in front of where you're shooting.

@@ -10,7 +10,7 @@ public class CompanionStaticRouter(JsonUtil jsonUtil, CompanionCallbacks compani
         jsonUtil,
         [
             new RouteAction<GenerateCompanionRequest>(
-                "/singleplayer/solosquadmate-dev/generateCompanions",
+                "/singleplayer/solosquadmate/generateCompanions",
                 async (url, info, sessionID, output, cancellationToken) =>
                     await companionCallbacks.GenerateCompanions(url, info, sessionID)
             ),

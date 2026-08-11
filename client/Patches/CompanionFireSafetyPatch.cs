@@ -20,12 +20,17 @@ namespace soloSquadmate.Patches
             return AccessTools.Method(typeof(ShootData), nameof(ShootData.Shoot));
         }
 
+        // SAIN's rate-of-fire patch (BotShootPatch) is a cancelling prefix on this same method.
+        // Low runs after it, so SAIN decides whether the bot shoots at all and this only vetoes
+        // shots SAIN has already allowed - the friendly-fire lane check still applies, but it can
+        // no longer pre-empt SAIN's fire control.
         [HarmonyPrefix]
+        [HarmonyPriority(Priority.Low)]
         private static bool Prefix(ShootData __instance, ref bool __result)
         {
             try
             {
-                if (!Plugin.FriendlyFireSafety.Value)
+                if (!Tuning.FriendlyFireSafety)
                 {
                     return true;
                 }
@@ -55,7 +60,7 @@ namespace soloSquadmate.Patches
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogWarning("[SoloSquadmate:dev] Fire safety check failed; allowing the shot.");
+                Plugin.Log?.LogWarning("[SoloSquadmate] Fire safety check failed; allowing the shot.");
                 Plugin.Log?.LogWarning(ex.Message);
                 return true;
             }

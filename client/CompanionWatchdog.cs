@@ -23,7 +23,26 @@ namespace soloSquadmate
 
             /// <summary>Closest the companion has got to the player since it last made real progress.</summary>
             public float BestDistanceToBoss;
+
+            /// <summary>
+            /// Least distance left on the companion's *own* path since it last made real progress.
+            /// Gap-to-player cannot tell a wedged companion from one chasing a player who keeps
+            /// outpacing it; the path's remaining distance can, because it is measured against a
+            /// destination that does not run away. <see cref="NoPathDistance"/> means "no path yet".
+            /// </summary>
+            public float BestDistDestination = NoPathDistance;
+
+            /// <summary>
+            /// <c>BotMover.LastPathSetTime</c> for the path <see cref="BestDistDestination"/> was
+            /// measured on. A replaced path is a different route with a different length, so
+            /// comparing across the two would let the re-path we just issued look like progress and
+            /// reset the escalation - the ping-pong the displacement test above already ran into.
+            /// </summary>
+            public float PathSetAt = float.NaN;
         }
+
+        /// <summary>Sentinel for "we have not seen a usable path distance yet".</summary>
+        private const float NoPathDistance = float.MaxValue;
 
         private const float CheckInterval = 1f;
 
@@ -42,14 +61,20 @@ namespace soloSquadmate
         /// <summary>Minimum gap between recovery attempts on the same companion.</summary>
         private const float RecoveryCooldown = 5f;
 
+        /// <summary>How much the path's remaining distance must fall to count as real progress.</summary>
+        private const float PathProgressDistance = 1f;
+
         /// <summary>
-        /// Re-pathing is tried this many times before falling back to a teleport. Higher than it
-        /// looks: before the closing-distance fix, escalation almost never got past the first
-        /// attempt, so in practice a companion was re-pathed indefinitely and rarely teleported.
-        /// Now that attempts actually accumulate, this needs enough patience to let a genuine
-        /// detour around geometry finish before resorting to the teleport.
+        /// Re-pathing is tried this many times before falling back to a teleport.
+        ///
+        /// Was 3, to leave room for a genuine detour around geometry to finish. That patience is no
+        /// longer needed here: path progress now counts as progress, so a companion actually walking
+        /// a detour is never flagged in the first place and never spends attempts. What reaches this
+        /// counter is a companion whose path is not advancing, and re-pathing that to the same
+        /// destination is what already failed. Observed 2026-08-10 on Customs: both escalations that
+        /// reached the teleport burned all three re-paths first, ~21s of standing still.
         /// </summary>
-        private const int RepathAttemptsBeforeTeleport = 3;
+        private const int RepathAttemptsBeforeTeleport = 2;
 
         private static readonly Dictionary<string, MovementRecord> _movement = new Dictionary<string, MovementRecord>(StringComparer.Ordinal);
         private static readonly HashSet<string> _announcedDead = new HashSet<string>(StringComparer.Ordinal);
@@ -82,7 +107,7 @@ namespace soloSquadmate
             {
                 ReapDeadCompanions();
 
-                if (Plugin.StuckRecovery.Value)
+                if (Tuning.StuckRecovery)
                 {
                     foreach (BotOwner companion in CompanionSpawner.Companions)
                     {
@@ -92,7 +117,7 @@ namespace soloSquadmate
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogWarning("[SoloSquadmate:dev] Companion watchdog failed.");
+                Plugin.Log?.LogWarning("[SoloSquadmate] Companion watchdog failed.");
                 Plugin.Log?.LogWarning(ex.Message);
             }
         }
@@ -121,7 +146,10 @@ namespace soloSquadmate
                 if (_announcedDead.Add(id))
                 {
                     Announce($"{name} is down.", ENotificationIconType.Alert);
-                    Plugin.Log?.LogInfo($"[SoloSquadmate:dev] Companion '{name}' died; removing from squad tracking.");
+                    Plugin.Log?.LogInfo($"[SoloSquadmate] Companion '{name}' died; removing from squad tracking.");
+
+                    // Before RemoveCompanion drops it from tracking, while the body is fresh.
+                    CompanionCorpseDiagnostics.ReportOnDeath(companion, name);
                 }
 
                 _movement.Remove(id);
@@ -173,6 +201,8 @@ namespace soloSquadmate
                 record.LastPosition = position;
                 record.LastProgressAt = Time.time;
                 record.BestDistanceToBoss = distanceToBoss;
+                record.BestDistDestination = NoPathDistance;
+                record.PathSetAt = float.NaN;
                 record.RecoveryAttempts = 0;
                 return;
             }
@@ -198,13 +228,44 @@ namespace soloSquadmate
             bool moved = Vector3.Distance(record.LastPosition, position) > ProgressDistance;
             bool closing = distanceToBoss < record.BestDistanceToBoss - ClosingDistance;
 
-            if (moved && closing)
+            // ...except gap-to-player is measured against something that moves. A companion pathing
+            // perfectly well behind a player who keeps outpacing it never closes, and was flagged
+            // every StuckSeconds for the whole chase - 15 episodes across two companions on Customs,
+            // while SRB's roaming bots on the same map recorded 4. So a path that is genuinely
+            // advancing counts as progress on its own: the destination it is measured against is
+            // fixed, which is exactly what the player is not. A wedged companion still escalates,
+            // because it holds a path whose remaining distance stops falling.
+            bool hasPath = TryGetPathDistance(companion, out float distDestination, out float pathSetAt);
+
+            // Only compare lengths measured on the same path. On a replaced path we re-baseline and
+            // credit nothing this tick: otherwise the recovery re-path hands the companion a fresh,
+            // possibly shorter route and the escalation resets forever, which is precisely how a
+            // wedged bot used to avoid ever reaching the teleport that works.
+            bool samePath = hasPath && record.PathSetAt.Equals(pathSetAt);
+            bool pathAdvancing = samePath
+                && record.BestDistDestination < NoPathDistance
+                && distDestination < record.BestDistDestination - PathProgressDistance;
+
+            if ((moved && closing) || pathAdvancing)
             {
                 record.LastPosition = position;
                 record.LastProgressAt = Time.time;
                 record.BestDistanceToBoss = distanceToBoss;
+                record.BestDistDestination = hasPath ? distDestination : NoPathDistance;
+                record.PathSetAt = hasPath ? pathSetAt : float.NaN;
                 record.RecoveryAttempts = 0;
                 return;
+            }
+
+            // Adopt the current path as the new baseline when it is a different one, or when it has
+            // grown on the same route (the follow layer retargeting a player who moved). Raising the
+            // floor keeps the test measuring this leg. Deliberately does not touch the stuck clock:
+            // a companion wedged while you walk away must still escalate. Only a real path may set a
+            // baseline - one with no path at all must not be handed a floor it can later "improve".
+            if (hasPath && (!samePath || distDestination > record.BestDistDestination))
+            {
+                record.BestDistDestination = distDestination;
+                record.PathSetAt = pathSetAt;
             }
 
             if (moved)
@@ -231,13 +292,80 @@ namespace soloSquadmate
                 return;
             }
 
+            string movementAtTeleport = DescribeMovement(companion);
+
             if (TryTeleportToBoss(companion, boss))
             {
-                Plugin.Log?.LogInfo($"[SoloSquadmate:dev] Companion '{name}' was stuck; teleported to you as a last resort.");
+                Plugin.Log?.LogInfo(
+                    $"[SoloSquadmate] Companion '{name}' was stuck; teleported to you as a last resort. [{movementAtTeleport}]");
                 record.LastPosition = companion.Position;
                 record.LastProgressAt = Time.time;
                 record.BestDistanceToBoss = Vector3.Distance(companion.Position, boss.Position);
+                record.BestDistDestination = NoPathDistance;
+                record.PathSetAt = float.NaN;
                 record.RecoveryAttempts = 0;
+            }
+        }
+
+        /// <summary>
+        /// Distance the companion still has to walk on its own path, or false when it has no live
+        /// path to measure. Reading the mover can throw while a path is being rebuilt, and a
+        /// diagnostic must never be the thing that breaks the watchdog.
+        /// </summary>
+        private static bool TryGetPathDistance(BotOwner companion, out float distDestination, out float pathSetAt)
+        {
+            distDestination = NoPathDistance;
+            pathSetAt = float.NaN;
+
+            try
+            {
+                BotMover mover = companion.Mover;
+                if (mover == null || !mover.HasPathAndNoComplete)
+                {
+                    return false;
+                }
+
+                float remaining = mover.DistDestination;
+                if (float.IsNaN(remaining) || float.IsInfinity(remaining))
+                {
+                    return false;
+                }
+
+                distDestination = remaining;
+                pathSetAt = mover.LastPathSetTime;
+                return true;
+            }
+            catch
+            {
+                distDestination = NoPathDistance;
+                pathSetAt = float.NaN;
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Why this companion was judged stuck, so a log line is evidence rather than an assertion.
+        /// Reading these is what separates "wedged on geometry" from "chasing a moving player".
+        /// </summary>
+        private static string DescribeMovement(BotOwner companion)
+        {
+            try
+            {
+                BotMover mover = companion.Mover;
+                if (mover == null)
+                {
+                    return "no mover";
+                }
+
+                string remaining = mover.HasPathAndNoComplete
+                    ? $"{mover.DistDestination:F1}m left on path"
+                    : "no live path";
+
+                return $"moving={mover.IsMoving}, {remaining}";
+            }
+            catch (Exception ex)
+            {
+                return $"mover unreadable ({ex.GetType().Name})";
             }
         }
 
@@ -245,13 +373,15 @@ namespace soloSquadmate
         {
             try
             {
+                string movement = DescribeMovement(companion);
                 companion.Mover.RecalcWay();
                 companion.GoToPoint(boss.Position, true, 2f, false, false);
-                Plugin.Log?.LogInfo($"[SoloSquadmate:dev] Companion '{name}' appears stuck; re-pathing (attempt {attempt}).");
+                Plugin.Log?.LogInfo(
+                    $"[SoloSquadmate] Companion '{name}' appears stuck; re-pathing (attempt {attempt}). [{movement}]");
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogWarning($"[SoloSquadmate:dev] Re-path for '{name}' failed: {ex.Message}");
+                Plugin.Log?.LogWarning($"[SoloSquadmate] Re-path for '{name}' failed: {ex.Message}");
             }
         }
 
@@ -276,7 +406,7 @@ namespace soloSquadmate
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogWarning($"[SoloSquadmate:dev] Stuck-recovery teleport failed, restoring position: {ex.Message}");
+                Plugin.Log?.LogWarning($"[SoloSquadmate] Stuck-recovery teleport failed, restoring position: {ex.Message}");
 
                 try
                 {
@@ -308,7 +438,7 @@ namespace soloSquadmate
 
         private static void Announce(string message, ENotificationIconType icon)
         {
-            if (!Plugin.NotifyCompanionDeath.Value)
+            if (!Tuning.NotifyCompanionDeath)
             {
                 return;
             }
@@ -324,7 +454,7 @@ namespace soloSquadmate
             catch (Exception ex)
             {
                 // Notification UI isn't guaranteed to exist at every point in a raid.
-                Plugin.Log?.LogWarning($"[SoloSquadmate:dev] Could not display notification: {ex.Message}");
+                Plugin.Log?.LogWarning($"[SoloSquadmate] Could not display notification: {ex.Message}");
             }
         }
     }

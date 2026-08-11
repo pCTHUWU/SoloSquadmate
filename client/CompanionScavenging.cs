@@ -38,7 +38,7 @@ namespace soloSquadmate
         /// fighting the follow layer, which is trying to bring it home at the same time.
         /// </summary>
         private static float MaxDistanceFromPlayer =>
-            Mathf.Max(Plugin.StopFollowDistance.Value, Plugin.FormationSpacing.Value) + 5f;
+            Mathf.Max(Tuning.StopFollowDistance, Tuning.FormationSpacing) + 5f;
 
         private enum Phase
         {
@@ -76,7 +76,7 @@ namespace soloSquadmate
 
         public static void Tick()
         {
-            if (!Plugin.ScavengingEnabled.Value || CompanionSpawner.Companions.Count == 0)
+            if (!Tuning.ScavengingEnabled || CompanionSpawner.Companions.Count == 0)
             {
                 return;
             }
@@ -102,7 +102,7 @@ namespace soloSquadmate
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogWarning("[SoloSquadmate:dev] Scavenging scan failed.");
+                Plugin.Log?.LogWarning("[SoloSquadmate] Scavenging scan failed.");
                 Plugin.Log?.LogWarning(ex.Message);
             }
         }
@@ -162,7 +162,7 @@ namespace soloSquadmate
                         + $"({worldCorpses} corpse(s) known to the world, {state.Exhausted.Count} already ruled out)");
 
                 // Nothing useful in reach; don't rescan every tick.
-                state.NextAllowedAt = Time.time + Mathf.Max(2f, Plugin.ScavengeCooldown.Value);
+                state.NextAllowedAt = Time.time + Mathf.Max(2f, Tuning.ScavengeCooldown);
                 return;
             }
 
@@ -174,7 +174,7 @@ namespace soloSquadmate
             state.StartedAt = Time.time;
 
             Plugin.Log?.LogInfo(
-                $"[SoloSquadmate:dev] '{companion.Profile?.Nickname}' going for {DescribeNeed(need)} "
+                $"[SoloSquadmate] '{companion.Profile?.Nickname}' going for {DescribeNeed(need)} "
                     + $"on a body {Vector3.Distance(companion.Position, corpse.transform.position):F0}m away.");
         }
 
@@ -190,7 +190,7 @@ namespace soloSquadmate
             if (Time.time - state.StartedAt > TripTimeoutSeconds)
             {
                 state.Exhausted.Add(corpse.GetInstanceID());
-                Plugin.Log?.LogInfo($"[SoloSquadmate:dev] '{companion.Profile?.Nickname}' gave up reaching a body.");
+                Plugin.Log?.LogInfo($"[SoloSquadmate] '{companion.Profile?.Nickname}' gave up reaching a body.");
                 Abandon(state, id);
                 return;
             }
@@ -218,7 +218,7 @@ namespace soloSquadmate
                 state.Exhausted.Add(corpse.GetInstanceID());
             }
 
-            state.NextAllowedAt = Time.time + Mathf.Max(2f, Plugin.ScavengeCooldown.Value);
+            state.NextAllowedAt = Time.time + Mathf.Max(2f, Tuning.ScavengeCooldown);
             Abandon(state, id);
         }
 
@@ -229,13 +229,13 @@ namespace soloSquadmate
         /// </summary>
         private static void Report(State state, BotOwner companion, string reason)
         {
-            if (!Plugin.DebugScavenging.Value || reason == state.LastDecline)
+            if (!Tuning.DebugScavenging || reason == state.LastDecline)
             {
                 return;
             }
 
             state.LastDecline = reason;
-            Plugin.Log?.LogInfo($"[SoloSquadmate:dev] scavenging declined for '{companion.Profile?.Nickname}': {reason}");
+            Plugin.Log?.LogInfo($"[SoloSquadmate] scavenging declined for '{companion.Profile?.Nickname}': {reason}");
         }
 
         private static void Abandon(State state, string companionId)
@@ -267,12 +267,12 @@ namespace soloSquadmate
         {
             ScavengeNeed need = ScavengeNeed.None;
 
-            if (Plugin.ScavengeForMeds.Value && NeedsMeds(companion))
+            if (Tuning.ScavengeForMeds && NeedsMeds(companion))
             {
                 need |= ScavengeNeed.Meds;
             }
 
-            if (Plugin.ScavengeForAmmo.Value && NeedsAmmo(companion))
+            if (Tuning.ScavengeForAmmo && NeedsAmmo(companion))
             {
                 need |= ScavengeNeed.Ammo;
             }
@@ -367,7 +367,7 @@ namespace soloSquadmate
                 Vector3 pos = corpse.transform.position;
 
                 float fromCompanion = Vector3.Distance(companion.Position, pos);
-                if (fromCompanion > Plugin.ScavengeMaxDistance.Value || fromCompanion >= bestDistance)
+                if (fromCompanion > Tuning.ScavengeMaxDistance || fromCompanion >= bestDistance)
                 {
                     continue;
                 }
@@ -484,7 +484,7 @@ namespace soloSquadmate
             int taken = 0;
 
             // Snapshot first: the transactions below mutate the corpse inventory we'd be iterating.
-            foreach (Item item in FindWanted(companion, corpse, need).Take(Plugin.ScavengeMaxItems.Value))
+            foreach (Item item in FindWanted(companion, corpse, need).Take(Tuning.ScavengeMaxItems))
             {
                 if (!TryTake(companion, inventory, item))
                 {
@@ -493,7 +493,7 @@ namespace soloSquadmate
 
                 taken++;
                 Plugin.Log?.LogInfo(
-                    $"[SoloSquadmate:dev] '{companion.Profile?.Nickname}' took {item.LocalizedName()} off a body.");
+                    $"[SoloSquadmate] '{companion.Profile?.Nickname}' took {item.LocalizedName()} off a body.");
             }
 
             return taken;
@@ -525,7 +525,7 @@ namespace soloSquadmate
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogWarning($"[SoloSquadmate:dev] Scavenge pickup failed: {ex.Message}");
+                Plugin.Log?.LogWarning($"[SoloSquadmate] Scavenge pickup failed: {ex.Message}");
                 return false;
             }
         }

@@ -3,7 +3,7 @@
         <TargetFramework>net472</TargetFramework>
         <OutputType>Library</OutputType>
         <RootNamespace>soloSquadmate</RootNamespace>
-        <AssemblyName>SoloSquadmate.Dev</AssemblyName>
+        <AssemblyName>SoloSquadmate</AssemblyName>
         <Version>0.2.0</Version>
         <LangVersion>latest</LangVersion>
         <Nullable>enable</Nullable>
@@ -56,16 +56,13 @@
         <Reference Include="System.Core" />
     </ItemGroup>
 
-    <!-- Deploys live, then makes this build the active one. The activate script disables the stable
-         build in the same step: both loaded at once means two squads and doubled Harmony patches,
-         so deploying without that guard is what actually breaks the game. -->
+    <!-- Deploys straight into SPT. There is only one build now, so nothing needs disabling
+         first - the activate/switch scripts that used to run here are gone. -->
     <Target Name="CopyToPlugins" AfterTargets="PostBuildEvent">
         <ItemGroup>
             <OutputDll Include="$(ProjectDir)$(OutDir)$(TargetName).dll" />
         </ItemGroup>
-        <MakeDir Directories="C:\SPT\BepInEx\plugins\SoloSquadmate-Dev" />
-        <Copy SourceFiles="@(OutputDll)" DestinationFolder="C:\SPT\BepInEx\plugins\SoloSquadmate-Dev" />
-        <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)..\..\solosquadmate-activate.ps1&quot; -Build dev -Quiet"
-              ContinueOnError="WarnAndContinue" />
+        <MakeDir Directories="C:\SPT\BepInEx\plugins\SoloSquadmate" />
+        <Copy SourceFiles="@(OutputDll)" DestinationFolder="C:\SPT\BepInEx\plugins\SoloSquadmate" />
     </Target>
 </Project>

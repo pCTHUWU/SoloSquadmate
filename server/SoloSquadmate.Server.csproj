@@ -3,7 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <AssemblyName>SoloSquadmate.Server.Dev</AssemblyName>
+    <AssemblyName>SoloSquadmate.Server</AssemblyName>
     <RootNamespace>soloSquadmate.Server</RootNamespace>
     <Version>0.2.0</Version>
     <OutputType>Library</OutputType>
@@ -22,14 +22,12 @@
   <ItemGroup>
     <PackageReference Include="SemanticVersioning" Version="3.0.0" />
   </ItemGroup>
-  <!-- Deploys live and activates dev. See the matching note in the client csproj. -->
+  <!-- Deploys straight into SPT. See the matching note in the client csproj. -->
   <Target Name="CopyToServer" AfterTargets="PostBuildEvent">
     <ItemGroup>
       <OutputDll Include="$(ProjectDir)$(OutDir)$(TargetName).dll" />
     </ItemGroup>
-    <MakeDir Directories="C:\SPT\SPT_Runtime\user\mods\SoloSquadmate-Server-Dev" />
-    <Copy SourceFiles="@(OutputDll)" DestinationFolder="C:\SPT\SPT_Runtime\user\mods\SoloSquadmate-Server-Dev" />
-    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(ProjectDir)..\..\solosquadmate-activate.ps1&quot; -Build dev -Quiet"
-          ContinueOnError="WarnAndContinue" />
+    <MakeDir Directories="C:\SPT\SPT_Runtime\user\mods\SoloSquadmate-Server" />
+    <Copy SourceFiles="@(OutputDll)" DestinationFolder="C:\SPT\SPT_Runtime\user\mods\SoloSquadmate-Server" />
   </Target>
 </Project>

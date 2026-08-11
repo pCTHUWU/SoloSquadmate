@@ -9,8 +9,8 @@ namespace soloSquadmate.Server;
 
 public sealed class SoloSquadmateServerMetadata : IModMetadata
 {
-    public string ModGuid { get; init; } = "local.solosquadmate.server.dev";
-    public string Name { get; init; } = "SoloSquadmate Server (dev)";
+    public string ModGuid { get; init; } = "local.solosquadmate.server";
+    public string Name { get; init; } = "SoloSquadmate Server";
     public string Author { get; init; } = "local";
     public List<string>? Contributors { get; init; }
     public Version Version { get; init; } = new("0.2.0");
@@ -27,7 +27,7 @@ public class SoloSquadmateServerPlugin(ISptLogger<SoloSquadmateServerPlugin> log
 {
     public Task OnLoadAsync(CancellationToken cancellationToken)
     {
-        logger.Info("SoloSquadmate (dev) server mod loaded");
+        logger.Info("SoloSquadmate server mod loaded");
         return Task.CompletedTask;
     }
 }

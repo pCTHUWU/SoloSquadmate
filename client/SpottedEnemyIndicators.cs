@@ -40,7 +40,7 @@ namespace soloSquadmate
 
         public static void Tick()
         {
-            if (!Plugin.ShowSpottedEnemies.Value || CompanionSpawner.Companions.Count == 0)
+            if (!Tuning.ShowSpottedEnemies || CompanionSpawner.Companions.Count == 0)
             {
                 return;
             }
@@ -65,7 +65,7 @@ namespace soloSquadmate
 
             try
             {
-                float maxDistance = Plugin.SpottedEnemyMaxDistance.Value;
+                float maxDistance = Tuning.SpottedEnemyMaxDistance;
 
                 foreach (BotOwner companion in CompanionSpawner.Companions)
                 {
@@ -100,7 +100,7 @@ namespace soloSquadmate
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogWarning("[SoloSquadmate:dev] Spotted-enemy scan failed.");
+                Plugin.Log?.LogWarning("[SoloSquadmate] Spotted-enemy scan failed.");
                 Plugin.Log?.LogWarning(ex.Message);
             }
         }
@@ -157,7 +157,7 @@ namespace soloSquadmate
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogWarning("[SoloSquadmate:dev] Failed to draw spotted-enemy indicator; disabling for this raid.");
+                Plugin.Log?.LogWarning("[SoloSquadmate] Failed to draw spotted-enemy indicator; disabling for this raid.");
                 Plugin.Log?.LogWarning(ex.Message);
                 _prepareShot = null;
             }
@@ -186,14 +186,14 @@ namespace soloSquadmate
                 Type? type = AccessTools.TypeByName("AccessibilityIndicators.IndicatorUI.Indicators");
                 if (type == null)
                 {
-                    Plugin.Log?.LogInfo("[SoloSquadmate:dev] Accessibility Indicators not installed; spotted-enemy indicators disabled.");
+                    Plugin.Log?.LogInfo("[SoloSquadmate] Accessibility Indicators not installed; spotted-enemy indicators disabled.");
                     return false;
                 }
 
                 MethodInfo? method = AccessTools.Method(type, "PrepareShot");
                 if (method == null)
                 {
-                    Plugin.Log?.LogWarning("[SoloSquadmate:dev] Accessibility Indicators' indicator entry point not found; spotted-enemy indicators disabled.");
+                    Plugin.Log?.LogWarning("[SoloSquadmate] Accessibility Indicators' indicator entry point not found; spotted-enemy indicators disabled.");
                     return false;
                 }
 
@@ -204,18 +204,18 @@ namespace soloSquadmate
 
                     if (_indicatorsInstance == null)
                     {
-                        Plugin.Log?.LogWarning("[SoloSquadmate:dev] Could not obtain an Accessibility Indicators instance; spotted-enemy indicators disabled.");
+                        Plugin.Log?.LogWarning("[SoloSquadmate] Could not obtain an Accessibility Indicators instance; spotted-enemy indicators disabled.");
                         return false;
                     }
                 }
 
                 _prepareShot = method;
-                Plugin.Log?.LogInfo("[SoloSquadmate:dev] Spotted-enemy indicators enabled via Accessibility Indicators.");
+                Plugin.Log?.LogInfo("[SoloSquadmate] Spotted-enemy indicators enabled via Accessibility Indicators.");
                 return true;
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogWarning("[SoloSquadmate:dev] Failed to hook Accessibility Indicators for spotted enemies (non-fatal).");
+                Plugin.Log?.LogWarning("[SoloSquadmate] Failed to hook Accessibility Indicators for spotted enemies (non-fatal).");
                 Plugin.Log?.LogWarning(ex.Message);
                 return false;
             }

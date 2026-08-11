@@ -117,12 +117,12 @@ public class CompanionController(
 
                 results.Add(bot);
                 logger.Info(
-                    $"[SoloSquadmate:dev] Generated companion '{bot.Info?.Nickname}' role={requested} "
+                    $"[SoloSquadmate] Generated companion '{bot.Info?.Nickname}' role={requested} "
                         + $"level={bot.Info?.Level} difficulty={request.Difficulty}");
             }
             catch (Exception ex)
             {
-                logger.Error($"[SoloSquadmate:dev] Failed to generate companion {i + 1}/{count}: {ex.Message}", ex);
+                logger.Error($"[SoloSquadmate] Failed to generate companion {i + 1}/{count}: {ex.Message}", ex);
             }
         }
 

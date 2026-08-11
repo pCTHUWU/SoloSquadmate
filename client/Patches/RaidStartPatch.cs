@@ -27,7 +27,7 @@ namespace soloSquadmate.Patches
                     return;
                 }
 
-                Plugin.Log?.LogInfo($"[SoloSquadmate:dev] Raid started for {player.Profile?.Nickname}, side={player.Side}");
+                Plugin.Log?.LogInfo($"[SoloSquadmate] Raid started for {player.Profile?.Nickname}, side={player.Side}");
                 CompanionSpawner.ResetForNewRaid();
                 CompanionSpawner.TrySpawnCompanions(player, __instance);
                 DynamicMapsIntegration.TryRegisterOnce();
@@ -35,10 +35,11 @@ namespace soloSquadmate.Patches
                 // Done here rather than in Awake so the other mods are guaranteed loaded.
                 AccessibilityIndicatorsIntegration.TryPatchOnce(Plugin.HarmonyInstance);
                 RoamingBotsIntegration.TryPatchOnce(Plugin.HarmonyInstance);
+                LootingBotsIntegration.TryPatchOnce(Plugin.HarmonyInstance);
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogError("[SoloSquadmate:dev] RaidStartPatch failed");
+                Plugin.Log?.LogError("[SoloSquadmate] RaidStartPatch failed");
                 Plugin.Log?.LogError(ex);
             }
         }

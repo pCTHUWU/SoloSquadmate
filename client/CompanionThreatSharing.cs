@@ -133,7 +133,7 @@ namespace soloSquadmate
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogWarning("[SoloSquadmate:dev] Threat share on hit failed.");
+                Plugin.Log?.LogWarning("[SoloSquadmate] Threat share on hit failed.");
                 Plugin.Log?.LogWarning(ex.Message);
             }
         }
@@ -144,7 +144,7 @@ namespace soloSquadmate
         /// </summary>
         public static void Tick()
         {
-            if (!Plugin.ShareThreats.Value || CompanionSpawner.Companions.Count < 2)
+            if (!Tuning.ShareThreats || CompanionSpawner.Companions.Count < 2)
             {
                 return;
             }
@@ -176,14 +176,14 @@ namespace soloSquadmate
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogWarning("[SoloSquadmate:dev] Squad threat share failed.");
+                Plugin.Log?.LogWarning("[SoloSquadmate] Squad threat share failed.");
                 Plugin.Log?.LogWarning(ex.Message);
             }
         }
 
         private static void ShareThreat(IPlayer attacker, string reason)
         {
-            if (!Plugin.ShareThreats.Value || attacker == null)
+            if (!Tuning.ShareThreats || attacker == null)
             {
                 return;
             }
@@ -240,7 +240,7 @@ namespace soloSquadmate
 
             if (notified > 0)
             {
-                Plugin.Log?.LogInfo($"[SoloSquadmate:dev] Shared threat '{attacker.Profile?.Nickname}' with {notified} companion(s) ({reason}).");
+                Plugin.Log?.LogInfo($"[SoloSquadmate] Shared threat '{attacker.Profile?.Nickname}' with {notified} companion(s) ({reason}).");
             }
         }
 

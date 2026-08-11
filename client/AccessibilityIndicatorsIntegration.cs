@@ -34,7 +34,7 @@ namespace soloSquadmate
 
             _attempted = true;
 
-            if (!Plugin.HideCompanionIndicators.Value)
+            if (!Tuning.HideCompanionIndicators)
             {
                 return;
             }
@@ -58,14 +58,14 @@ namespace soloSquadmate
                 }
                 catch (Exception ex)
                 {
-                    Plugin.Log?.LogWarning($"[SoloSquadmate:dev] Could not suppress indicators via {typeName} (non-fatal).");
+                    Plugin.Log?.LogWarning($"[SoloSquadmate] Could not suppress indicators via {typeName} (non-fatal).");
                     Plugin.Log?.LogWarning(ex.Message);
                 }
             }
 
             if (patched > 0)
             {
-                Plugin.Log?.LogInfo($"[SoloSquadmate:dev] Suppressing Accessibility Indicators output for companions ({patched} hook(s)).");
+                Plugin.Log?.LogInfo($"[SoloSquadmate] Suppressing Accessibility Indicators output for companions ({patched} hook(s)).");
             }
         }
 

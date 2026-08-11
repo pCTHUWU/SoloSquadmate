@@ -40,14 +40,14 @@ namespace soloSquadmate
                     // "Any item" means literally anything, so a companion will happily stuff
                     // its rig with junk and then have nowhere to put a good find. Off by
                     // default leaves vanilla's own "is this worth taking" filter in charge.
-                    mind.CAN_TAKE_ANY_ITEM = Plugin.CompanionLootAnything.Value;
+                    mind.CAN_TAKE_ANY_ITEM = Tuning.CompanionLootAnything;
 
                     // Left off deliberately: with dropping enabled bots shed gear at random,
                     // which looks like they're throwing away the loot they just picked up.
                     mind.CAN_DROP_ITEMS = false;
                 }
 
-                if (Plugin.CompanionSelfCare.Value)
+                if (Tuning.CompanionSelfCare)
                 {
                     // Ordinary bots will only reach into their secure container for meds,
                     // so they sit on a bleed with a bandage in their rig.
@@ -57,7 +57,7 @@ namespace soloSquadmate
                     mind.CAN_USE_FOOD_DRINK = true;
                 }
 
-                if (Plugin.EnableCallouts.Value)
+                if (Tuning.EnableCallouts)
                 {
                     mind.CAN_TALK = true;
                     mind.TALK_WITH_QUERY = true;
@@ -70,12 +70,12 @@ namespace soloSquadmate
                 // engaged with the player instead.
                 mind.CAN_STAND_BY = false;
 
-                if (Plugin.CapEngagementRange.Value)
+                if (Tuning.CapEngagementRange)
                 {
                     // The recall leash drags a companion back once it has already chased a
                     // target across the map. Capping aggro range stops it picking that fight
                     // in the first place, which is far less disruptive than yanking it home.
-                    float range = Mathf.Max(20f, Plugin.EngagementRange.Value);
+                    float range = Mathf.Max(20f, Tuning.EngagementRange);
                     float previous = mind.MAX_AGGRO_BOT_DIST;
 
                     mind.MAX_AGGRO_BOT_DIST = range;
@@ -90,23 +90,23 @@ namespace soloSquadmate
                     // matching the vanilla default is the common case and was just log noise.
                     if (!Mathf.Approximately(previous, range))
                     {
-                        Plugin.Log?.LogInfo($"[SoloSquadmate:dev] Companion aggro range {previous:F0}m -> {range:F0}m.");
+                        Plugin.Log?.LogInfo($"[SoloSquadmate] Companion aggro range {previous:F0}m -> {range:F0}m.");
                     }
                 }
 
-                if (Plugin.WoundedSelfPreservation.Value)
+                if (Tuning.WoundedSelfPreservation)
                 {
                     // Take cover when hurt rather than standing in the open trading shots.
                     mind.COVER_SELF_ALWAYS_IF_DAMAGED = true;
                 }
 
                 Plugin.Log?.LogInfo(
-                    $"[SoloSquadmate:dev] Tuned companion '{companion.Profile?.Nickname}' "
-                        + $"(looting={Plugin.CompanionLooting.Value}, selfCare={Plugin.CompanionSelfCare.Value}).");
+                    $"[SoloSquadmate] Tuned companion '{companion.Profile?.Nickname}' "
+                        + $"(looting={Plugin.CompanionLooting.Value}, selfCare={Tuning.CompanionSelfCare}).");
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogWarning("[SoloSquadmate:dev] Failed to apply companion tuning; bot keeps default behaviour.");
+                Plugin.Log?.LogWarning("[SoloSquadmate] Failed to apply companion tuning; bot keeps default behaviour.");
                 Plugin.Log?.LogWarning(ex.Message);
             }
         }

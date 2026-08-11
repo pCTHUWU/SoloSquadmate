@@ -14,12 +14,32 @@ namespace soloSquadmate
 {
     internal static class CompanionSpawner
     {
-        private const string GenerateRoute = "/singleplayer/solosquadmate-dev/generateCompanions";
+        private const string GenerateRoute = "/singleplayer/solosquadmate/generateCompanions";
 
         public static IReadOnlyList<BotOwner> Companions => _companions;
         public static Player? Boss { get; private set; }
 
         private static readonly List<BotOwner> _companions = new List<BotOwner>();
+
+        /// <summary>
+        /// Profile ids of every companion spawned this raid, including dead ones.
+        /// <para>
+        /// <see cref="RemoveCompanion"/> drops a companion from <see cref="Companions"/> the moment
+        /// it dies, which is exactly when its corpse appears — so anything that has to recognise a
+        /// dead squadmate cannot use that list. This set is only cleared by
+        /// <see cref="ResetForNewRaid"/>.
+        /// </para>
+        /// </summary>
+        private static readonly HashSet<string> _companionProfileIds =
+            new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// True if this profile id belongs to a companion spawned this raid, alive or dead.
+        /// </summary>
+        public static bool IsCompanionProfile(string? profileId)
+        {
+            return !string.IsNullOrEmpty(profileId) && _companionProfileIds.Contains(profileId!);
+        }
 
         private static bool _spawnRequested;
         private static int _requestedCount;
@@ -49,6 +69,7 @@ namespace soloSquadmate
             _spawnRequested = false;
             _requestedCount = 0;
             _companions.Clear();
+            _companionProfileIds.Clear();
             Boss = null;
             CompanionHighlight.Instance.Reset();
             CompanionThreatSharing.Reset();
@@ -75,7 +96,7 @@ namespace soloSquadmate
             // simplified spawner yet; only spawn companions for PMC raids for now.
             if (localPlayer.Side != EPlayerSide.Bear && localPlayer.Side != EPlayerSide.Usec)
             {
-                Plugin.Log?.LogInfo("[SoloSquadmate:dev] Skipping companion spawn: non-PMC raid.");
+                Plugin.Log?.LogInfo("[SoloSquadmate] Skipping companion spawn: non-PMC raid.");
                 return;
             }
 
@@ -88,7 +109,7 @@ namespace soloSquadmate
             {
                 if (t.IsFaulted)
                 {
-                    Plugin.Log?.LogError("[SoloSquadmate:dev] Companion spawn failed");
+                    Plugin.Log?.LogError("[SoloSquadmate] Companion spawn failed");
                     Plugin.Log?.LogError(t.Exception);
                 }
             });
@@ -100,7 +121,7 @@ namespace soloSquadmate
             if (profiles.Length == 0)
             {
                 Plugin.Log?.LogError(
-                    "[SoloSquadmate:dev] No companion profiles returned. Is the SoloSquadmate server mod installed "
+                    "[SoloSquadmate] No companion profiles returned. Is the SoloSquadmate server mod installed "
                         + "in SPT_Runtime/user/mods and the server restarted?");
                 return;
             }
@@ -135,7 +156,7 @@ namespace soloSquadmate
                     Roles = roles,
                 });
 
-                Plugin.Log?.LogInfo($"[SoloSquadmate:dev] Requesting companions as: {string.Join(", ", roles)}");
+                Plugin.Log?.LogInfo($"[SoloSquadmate] Requesting companions as: {string.Join(", ", roles)}");
 
                 string response = await RequestHandler.PostJsonAsync(GenerateRoute, body);
                 if (string.IsNullOrWhiteSpace(response))
@@ -167,7 +188,7 @@ namespace soloSquadmate
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogError("[SoloSquadmate:dev] Failed to fetch companion profiles from the server mod.");
+                Plugin.Log?.LogError("[SoloSquadmate] Failed to fetch companion profiles from the server mod.");
                 Plugin.Log?.LogError(ex.ToString());
                 return Array.Empty<Profile>();
             }
@@ -179,7 +200,7 @@ namespace soloSquadmate
             var botCreator = botSpawner._botCreator;
             if (botCreator == null)
             {
-                Plugin.Log?.LogError("[SoloSquadmate:dev] BotCreator unavailable; cannot spawn companion.");
+                Plugin.Log?.LogError("[SoloSquadmate] BotCreator unavailable; cannot spawn companion.");
                 return;
             }
 
@@ -190,7 +211,7 @@ namespace soloSquadmate
             BotZone zone = botSpawner.GetClosestZone(position, out _);
             if (zone == null)
             {
-                Plugin.Log?.LogError("[SoloSquadmate:dev] No bot zone near the player; cannot spawn companion.");
+                Plugin.Log?.LogError("[SoloSquadmate] No bot zone near the player; cannot spawn companion.");
                 return;
             }
 
@@ -198,7 +219,7 @@ namespace soloSquadmate
             var corePoint = closestGroupPoint?.CorePointInGame;
             if (corePoint == null)
             {
-                Plugin.Log?.LogError("[SoloSquadmate:dev] No AI core point near the player; cannot spawn companion.");
+                Plugin.Log?.LogError("[SoloSquadmate] No AI core point near the player; cannot spawn companion.");
                 return;
             }
 
@@ -208,7 +229,7 @@ namespace soloSquadmate
             var spawnParams = new BotSpawnParams
             {
                 ShallBeGroup = new ShallBeGroupParams(true, false, _requestedCount + 1),
-                Id_spawn = "SoloSquadmate-Dev",
+                Id_spawn = "SoloSquadmate",
             };
 
             var profileData = new GetProfileDataParams(localPlayer.Side, role, difficulty, _requestedCount + 1, spawnParams);
@@ -231,7 +252,7 @@ namespace soloSquadmate
                 }
                 catch (Exception ex)
                 {
-                    Plugin.Log?.LogError("[SoloSquadmate:dev] Companion activation failed");
+                    Plugin.Log?.LogError("[SoloSquadmate] Companion activation failed");
                     Plugin.Log?.LogError(ex);
                 }
             };
@@ -250,7 +271,7 @@ namespace soloSquadmate
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogError("[SoloSquadmate:dev] ActivateBot threw while spawning a companion");
+                Plugin.Log?.LogError("[SoloSquadmate] ActivateBot threw while spawning a companion");
                 Plugin.Log?.LogError(ex);
             }
             finally
@@ -315,13 +336,25 @@ namespace soloSquadmate
                     _companions.Add(bot);
                 }
 
+                // Deferred: SAIN attaches its component from its own spawn controller, which may
+                // not have run yet.
+                SainIntegration.QueueCompanionCheck(bot);
+
+                // Recorded separately from _companions because that list loses the bot on death,
+                // which is the moment its corpse needs to be recognisable as an ally's.
+                string? profileId = bot.Profile?.Id;
+                if (!string.IsNullOrEmpty(profileId))
+                {
+                    _companionProfileIds.Add(profileId!);
+                }
+
                 Plugin.Log?.LogInfo(
-                    $"[SoloSquadmate:dev] Companion '{bot.Profile?.Nickname}' ready ({_companions.Count}/{_requestedCount}) "
+                    $"[SoloSquadmate] Companion '{bot.Profile?.Nickname}' ready ({_companions.Count}/{_requestedCount}) "
                         + $"level={bot.Profile?.Info?.Level} groupId='{bot.GetPlayer?.GroupId}'");
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogError("[SoloSquadmate:dev] Failed to finalize companion");
+                Plugin.Log?.LogError("[SoloSquadmate] Failed to finalize companion");
                 Plugin.Log?.LogError(ex);
             }
         }
@@ -335,7 +368,7 @@ namespace soloSquadmate
         /// </summary>
         private static void ApplyGroupId(BotOwner bot, Player boss)
         {
-            if (!Plugin.ShareGroupId.Value)
+            if (!Tuning.ShareGroupId)
             {
                 return;
             }
@@ -349,7 +382,7 @@ namespace soloSquadmate
 
                 if (string.IsNullOrEmpty(boss.Profile.Info.GroupId))
                 {
-                    boss.Profile.Info.GroupId = "SoloSquadmate-Dev";
+                    boss.Profile.Info.GroupId = "SoloSquadmate";
                 }
 
                 bot.GetPlayer.Profile.Info.GroupId = boss.Profile.Info.GroupId;
@@ -357,7 +390,7 @@ namespace soloSquadmate
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogWarning("[SoloSquadmate:dev] Failed to sync companion group id.");
+                Plugin.Log?.LogWarning("[SoloSquadmate] Failed to sync companion group id.");
                 Plugin.Log?.LogWarning(ex.Message);
             }
         }

@@ -54,7 +54,7 @@ namespace soloSquadmate
 
         public static void Tick()
         {
-            if (!Plugin.SuppressionFire.Value || CompanionSpawner.Companions.Count == 0)
+            if (!Tuning.SuppressionFire || CompanionSpawner.Companions.Count == 0)
             {
                 return;
             }
@@ -80,7 +80,7 @@ namespace soloSquadmate
             }
             catch (Exception ex)
             {
-                Plugin.Log?.LogWarning("[SoloSquadmate:dev] Suppression scan failed.");
+                Plugin.Log?.LogWarning("[SoloSquadmate] Suppression scan failed.");
                 Plugin.Log?.LogWarning(ex.Message);
             }
         }
@@ -115,7 +115,7 @@ namespace soloSquadmate
                 }
 
                 state.Active = false;
-                state.NextAllowedAt = Time.time + Mathf.Max(1f, Plugin.SuppressionCooldown.Value);
+                state.NextAllowedAt = Time.time + Mathf.Max(1f, Tuning.SuppressionCooldown);
                 return;
             }
 
@@ -130,10 +130,10 @@ namespace soloSquadmate
                 // any single link failing means nothing happens and nothing is logged. Reporting
                 // only the first failing gate, and only when it changes, turns one raid into a
                 // readable trace of why suppression never fired.
-                if (Plugin.DebugSuppression.Value && decline != state.LastDecline)
+                if (Tuning.DebugSuppression && decline != state.LastDecline)
                 {
                     state.LastDecline = decline;
-                    Plugin.Log?.LogInfo($"[SoloSquadmate:dev] suppression declined for '{companion.Profile?.Nickname}': {decline}");
+                    Plugin.Log?.LogInfo($"[SoloSquadmate] suppression declined for '{companion.Profile?.Nickname}': {decline}");
                 }
 
                 return;
@@ -147,7 +147,7 @@ namespace soloSquadmate
             if (!suppress.InitToPoint(point, null))
             {
                 // Refused (no lane, bad point). Back off rather than retrying every scan.
-                state.NextAllowedAt = Time.time + Mathf.Max(1f, Plugin.SuppressionCooldown.Value);
+                state.NextAllowedAt = Time.time + Mathf.Max(1f, Tuning.SuppressionCooldown);
                 return;
             }
 
@@ -155,7 +155,7 @@ namespace soloSquadmate
             state.BurstStartedAt = Time.time;
 
             Plugin.Log?.LogInfo(
-                $"[SoloSquadmate:dev] '{companion.Profile?.Nickname}' suppressing a remembered position "
+                $"[SoloSquadmate] '{companion.Profile?.Nickname}' suppressing a remembered position "
                     + $"{Vector3.Distance(companion.Position, point):F0}m out.");
         }
 
@@ -194,9 +194,9 @@ namespace soloSquadmate
             }
 
             float staleness = Time.time - enemy.TimeLastSeen;
-            if (staleness > Plugin.SuppressionSightingMemory.Value)
+            if (staleness > Tuning.SuppressionSightingMemory)
             {
-                decline = $"sighting too stale ({staleness:F0}s > {Plugin.SuppressionSightingMemory.Value:F0}s)";
+                decline = $"sighting too stale ({staleness:F0}s > {Tuning.SuppressionSightingMemory:F0}s)";
                 return false;
             }
 
@@ -220,9 +220,9 @@ namespace soloSquadmate
                 return false;
             }
 
-            if (distance > Plugin.SuppressionMaxDistance.Value)
+            if (distance > Tuning.SuppressionMaxDistance)
             {
-                decline = $"target too far ({distance:F0}m > {Plugin.SuppressionMaxDistance.Value:F0}m)";
+                decline = $"target too far ({distance:F0}m > {Tuning.SuppressionMaxDistance:F0}m)";
                 return false;
             }
 
@@ -317,9 +317,9 @@ namespace soloSquadmate
 
             int loaded = current.GetCurrentMagazineCount();
             float loadedFraction = (float)loaded / capacity;
-            if (loadedFraction < Plugin.SuppressionMinMagazine.Value)
+            if (loadedFraction < Tuning.SuppressionMinMagazine)
             {
-                decline = $"magazine too low ({loaded}/{capacity}, needs {Plugin.SuppressionMinMagazine.Value:P0})";
+                decline = $"magazine too low ({loaded}/{capacity}, needs {Tuning.SuppressionMinMagazine:P0})";
                 return false;
             }
 
