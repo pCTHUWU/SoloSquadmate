@@ -61,6 +61,7 @@ namespace soloSquadmate
             }
 
             _companions.Remove(companion);
+            DynamicMapsIntegration.RemoveMarkerFor(companion);
         }
 
         /// <summary>
@@ -85,6 +86,11 @@ namespace soloSquadmate
 
                 string name = companion?.Profile?.Nickname ?? "Ally";
                 _companions.RemoveAt(i);
+                if (companion != null)
+                {
+                    DynamicMapsIntegration.RemoveMarkerFor(companion);
+                }
+
                 Plugin.Log?.LogInfo($"[SoloSquadmate] Ally '{name}' died; removing from squad tracking.");
             }
         }
@@ -96,6 +102,7 @@ namespace soloSquadmate
             _companions.Clear();
             _companionProfileIds.Clear();
             Boss = null;
+            CompanionHighlight.Instance.Reset();
             CompanionThreatSharing.Reset();
             SainAllyCheck.Reset();
         }

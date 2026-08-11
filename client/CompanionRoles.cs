@@ -39,6 +39,27 @@ namespace soloSquadmate
         SanitarGuard,
         KolontayGuard,
         ShturmanGuard,
+
+        // ---- Bosses -------------------------------------------------------------------
+        // Added in 0.3.0. They were excluded while a follow layer existed, because their
+        // dedicated combat layers outranked it and they would have refused to follow. With SAIN
+        // driving there is no layer to outrank. Every one below has a brain in SAIN's own EBrain
+        // enum, which is what decides whether SAIN takes the bot at all.
+        Reshala,
+        Gluhar,
+        Killa,
+        Tagilla,
+        Sanitar,
+        Shturman,
+        Kaban,
+        Kolontay,
+        Partisan,
+        CultistPriest,
+
+        // The Goons. Spawned individually - picking one gets you that one, not the trio.
+        Knight,
+        BigPipe,
+        BirdEye,
     }
 
     /// <summary>
@@ -99,6 +120,26 @@ namespace soloSquadmate
             [CompanionRole.SanitarGuard]   = new RoleInfo("followerSanitar", "FollowerSanitar", false),
             [CompanionRole.KolontayGuard]  = new RoleInfo("followerKolontaySecurity", "KolonSec", false),
             [CompanionRole.ShturmanGuard]  = new RoleInfo("followerKojaniy", "FollowerKojaniy", false),
+
+            // Bosses. Spawn types verified against EFT.WildSpawnType in the live 4.1.2 assembly;
+            // brain names verified against SAIN's own EBrain enum, so SAIN covers every one.
+            //
+            // bossZryachiy is deliberately absent even though the spawn type exists: SAIN has no
+            // Zryachiy brain, so it would destroy its component for that bot and the ally would
+            // silently drop to vanilla AI - the exact failure SainAllyCheck was written to catch.
+            [CompanionRole.Reshala]        = new RoleInfo("bossBully", "BossBully", false),
+            [CompanionRole.Gluhar]         = new RoleInfo("bossGluhar", "BossGluhar", false),
+            [CompanionRole.Killa]          = new RoleInfo("bossKilla", "Killa", false),
+            [CompanionRole.Tagilla]        = new RoleInfo("bossTagilla", "Tagilla", false),
+            [CompanionRole.Sanitar]        = new RoleInfo("bossSanitar", "BossSanitar", false),
+            [CompanionRole.Shturman]       = new RoleInfo("bossKojaniy", "BossKojaniy", false),
+            [CompanionRole.Kaban]          = new RoleInfo("bossBoar", "BossBoar", false),
+            [CompanionRole.Kolontay]       = new RoleInfo("bossKolontay", "BossKolontay", false),
+            [CompanionRole.Partisan]       = new RoleInfo("bossPartisan", "BossPartisan", false),
+            [CompanionRole.CultistPriest]  = new RoleInfo("sectantPriest", "SectantPriest", false),
+            [CompanionRole.Knight]         = new RoleInfo("bossKnight", "Knight", false),
+            [CompanionRole.BigPipe]        = new RoleInfo("followerBigPipe", "BigPipe", false),
+            [CompanionRole.BirdEye]        = new RoleInfo("followerBirdEye", "BirdEye", false),
         };
 
         private static readonly System.Random _rng = new System.Random();
@@ -106,6 +147,12 @@ namespace soloSquadmate
         /// <summary>
         /// Resolves a configured role to a concrete one. Called once per companion at spawn, so a
         /// Random slot is rolled fresh each raid and independently of the other slots.
+        ///
+        /// The pool is flat, and adding the bosses in 0.3.0 changed what Random means: 13 of the
+        /// 25 entries are now bosses, so a Random slot lands on one slightly more often than not.
+        /// That is deliberate rather than overlooked - weighting it would be a hidden rule that the
+        /// config could not show you - but it is worth knowing before leaving all four slots on
+        /// Random. Pick concrete roles if you want a predictable squad.
         /// </summary>
         public static CompanionRole Resolve(CompanionRole role)
         {

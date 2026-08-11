@@ -30,6 +30,7 @@ namespace soloSquadmate.Patches
                 Plugin.Log?.LogInfo($"[SoloSquadmate] Raid started for {player.Profile?.Nickname}, side={player.Side}");
                 CompanionSpawner.ResetForNewRaid();
                 CompanionSpawner.TrySpawnCompanions(player, __instance);
+                DynamicMapsIntegration.TryRegisterOnce();
 
                 // Done here rather than in Awake so the other mods are guaranteed loaded. Both of
                 // these are defensive shims rather than AI: they stop another installed mod

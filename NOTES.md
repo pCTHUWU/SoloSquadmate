@@ -30,6 +30,7 @@ What is left is only what SAIN cannot do for you:
 | `CompanionEnemyGuardPatch` | Keeps the player off the allies' enemy list. Allegiance, not AI. |
 | `SainAllyCheck` | Reports whether SAIN actually took each ally. |
 | `AccessibilityIndicatorsIntegration`, `RoamingBotsIntegration` | Defensive shims against *other* mods, not AI. |
+| `CompanionHighlight`, `DynamicMapsIntegration` | Where the ally *is*. Not behaviour, and load-bearing now that it does not follow you. |
 
 ## Why threat sharing is the exception
 
@@ -51,9 +52,23 @@ and then completely ignored you. Bosses were excluded for the same reason — th
 layers (`BossKillaLayer`, `BossTagillaMainLayer`, the Gluhar hierarchy) outranked the follow layer.
 
 None of that applies now. **The consequence is that allies do not follow you** — they fight their
-own war wherever SAIN takes them. That is the intended trade, not a regression. Bosses are still
-absent from the roster, but only because they are untested as allies; nothing structural excludes
-them any more.
+own war wherever SAIN takes them. That is the intended trade, not a regression.
+
+It is also why the outline and the Dynamic Maps marker came back after being cut. While allies
+stuck to you they were a convenience; now that they wander, they are the only way to find one.
+
+**Bosses joined the roster in 0.3.0** for the same reason the follow layer's removal allowed —
+nothing outranks anything any more. Spawn types are verified against `EFT.WildSpawnType` in the
+live assembly and brain names against SAIN's own `EBrain` enum, so SAIN covers every one.
+
+`bossZryachiy` is deliberately absent despite the spawn type existing: **SAIN has no Zryachiy
+brain**, so it would destroy its component for that bot and the ally would drop silently to
+vanilla AI. Checking the roster against SAIN's enum rather than against EFT's is the difference
+between a boss ally and a boss-shaped bot standing still.
+
+The Random pool is flat, so 13 of 25 roles are bosses and a Random slot now lands on one slightly
+more often than not. Deliberate — weighting it would be a hidden rule the config could not show
+you — but worth knowing with all four slots defaulted to Random.
 
 ## SainAllyCheck is load-bearing, not a diagnostic nicety
 
@@ -89,11 +104,14 @@ Deleted rather than left behind switches, so nothing implies a feature that no l
 `CompanionFollowLayer`, `CompanionSuppression`, `CompanionScavenging`, `CompanionWatchdog`,
 `CompanionCallouts`, `CompanionHighlight`, `SpottedEnemyIndicators`, `FriendlyLane`,
 `CompanionTuning`, `CompanionCorpseDiagnostics`, `CompanionFireSafetyPatch`,
-`CompanionCorpseLootPatch`, `DynamicMapsIntegration`, `LootingBotsIntegration`, `SainIntegration`.
+`CompanionCorpseLootPatch`, `LootingBotsIntegration`, `SainIntegration`.
 
-The F12 menu is correspondingly smaller: **Enabled, Ally Count, Ally Difficulty, Ally 1–4 Role.**
-Gone with their features: Start Follow Distance, Recall Distance, Highlight Companions, Show On
-Dynamic Maps, Companion Looting, Allies Lootable.
+`CompanionHighlight` and `DynamicMapsIntegration` were cut with them and then restored, once it
+was clear that an ally which no longer follows you is an ally you cannot find.
+
+The F12 menu is correspondingly smaller: **Enabled, Ally Count, Ally Difficulty, Ally 1–4 Role,
+Show On Dynamic Maps, Highlight Allies.** Gone with their features: Start Follow Distance,
+Recall Distance, Companion Looting, Allies Lootable.
 
 `SainIntegration` went with the follow layer — most of it computed a layer priority below SAIN's
 lowest combat layer, which is meaningless without a layer. Its one durable part, the per-ally SAIN

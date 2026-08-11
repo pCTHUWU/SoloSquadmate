@@ -22,6 +22,8 @@ namespace soloSquadmate
         public static ConfigEntry<CompanionRole> Companion2Role = null!;
         public static ConfigEntry<CompanionRole> Companion3Role = null!;
         public static ConfigEntry<CompanionRole> Companion4Role = null!;
+        public static ConfigEntry<bool> ShowOnDynamicMaps = null!;
+        public static ConfigEntry<bool> HighlightCompanion = null!;
 
         public static Harmony HarmonyInstance = null!;
 
@@ -54,14 +56,33 @@ namespace soloSquadmate
                 "What this ally spawns as, which decides its loadout and which brain it gets - and "
                     + "therefore how SAIN drives it. 'Match Player' is a PMC of your own faction. "
                     + "Guards (Reshala, Gluhar, Sanitar, Kolontay, Shturman) bring their unit's kit. "
-                    + "Raider and Rogue are the toughest; Sniper hangs back at range. 'Random' rolls "
-                    + "this slot fresh at the start of every raid, independently of the other slots. "
+                    + "Raider and Rogue are the toughest; Sniper hangs back at range. Bosses "
+                    + "(Killa, Tagilla, Reshala, Gluhar, Sanitar, Shturman, Kaban, Kolontay, "
+                    + "Partisan, Cultist Priest and the three Goons) bring boss kit and boss AI. "
+                    + "'Random' rolls this slot fresh at the start of every raid, independently of "
+                    + "the other slots - and note the pool is flat, so with 13 bosses among 25 "
+                    + "roles a Random slot lands on a boss slightly more often than not. "
                     + "A role set past your Ally Count does nothing.";
 
             Companion1Role = Config.Bind("Roles", "Ally 1 Role", CompanionRole.Random, roleHelp);
             Companion2Role = Config.Bind("Roles", "Ally 2 Role", CompanionRole.Random, roleHelp);
             Companion3Role = Config.Bind("Roles", "Ally 3 Role", CompanionRole.Random, roleHelp);
             Companion4Role = Config.Bind("Roles", "Ally 4 Role", CompanionRole.Random, roleHelp);
+
+            // Restored in 0.3.0 after being cut with the rest of the visuals. They matter more now
+            // than they did: allies no longer follow you, so knowing where one is stopped being a
+            // convenience and became the only way to find it.
+            ShowOnDynamicMaps = Config.Bind(
+                "Visuals",
+                "Show On Dynamic Maps",
+                true,
+                "Show each ally's live position as a marker on the Dynamic Maps overlay, if installed.");
+
+            HighlightCompanion = Config.Bind(
+                "Visuals",
+                "Highlight Allies",
+                true,
+                "Draw a through-walls outline around your allies using EFT's own highlight shader.");
 
             HarmonyInstance = new Harmony("local.solosquadmate");
             HarmonyInstance.PatchAll(typeof(Plugin).Assembly);
@@ -71,11 +92,12 @@ namespace soloSquadmate
 
         // Everything that used to run here - the follow layer's bookkeeping, suppression,
         // scavenging, callouts, the stuck watchdog and the spotted-enemy overlay - is gone. SAIN
-        // drives the allies. What remains is threat sharing, and reaping allies that have died so
-        // the tracked list does not accumulate corpses.
+        // drives the allies. What remains is threat sharing, the outline, and reaping allies that
+        // have died so the tracked list does not accumulate corpses.
         private void Update()
         {
             CompanionSpawner.ReapDead();
+            CompanionHighlight.Instance.Render(CompanionSpawner.Companions);
             CompanionThreatSharing.Tick();
             SainAllyCheck.Tick();
         }

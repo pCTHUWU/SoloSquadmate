@@ -32,6 +32,9 @@
         <Reference Include="DissonanceVoip">
             <HintPath>libs\DissonanceVoip.dll</HintPath>
         </Reference>
+        <Reference Include="DynamicMaps">
+            <HintPath>libs\DynamicMaps.dll</HintPath>
+        </Reference>
         <Reference Include="Newtonsoft.Json">
             <HintPath>libs\Newtonsoft.Json.dll</HintPath>
         </Reference>
