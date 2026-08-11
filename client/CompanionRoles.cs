@@ -77,20 +77,22 @@ namespace soloSquadmate
     /// derivable from the role name (followerBully reports "FollowerBully" but
     /// followerKolontaySecurity reports "KolonSec").
     ///
-    /// True bosses are still absent, but the original reason no longer applies: they were excluded
+    /// True bosses joined the table in 0.3.0. They were excluded while a follow layer existed,
     /// because their dedicated combat layers (BossKillaLayer, BossTagillaMainLayer, the Gluhar
-    /// hierarchy) outranked the follow layer. With no follow layer to outrank, nothing structural
-    /// stops them - they are simply untested as allies.
+    /// hierarchy) outranked it; with no follow layer to outrank, nothing structural stops them.
+    /// Whether the Random pool may roll one is the "Random Includes Bosses" toggle - picking a
+    /// boss explicitly for a slot always works regardless of it.
     /// </summary>
     internal static class CompanionRoles
     {
         private sealed class RoleInfo
         {
-            public RoleInfo(string spawnType, string brain, bool isPmc)
+            public RoleInfo(string spawnType, string brain, bool isPmc, bool isBoss = false)
             {
                 SpawnType = spawnType;
                 Brain = brain;
                 IsPmc = isPmc;
+                IsBoss = isBoss;
             }
 
             /// <summary>WildSpawnType name, sent to the server mod verbatim.</summary>
@@ -104,6 +106,12 @@ namespace soloSquadmate
             public string Brain { get; }
 
             public bool IsPmc { get; }
+
+            /// <summary>
+            /// Whether the Random pool may roll this role, subject to the "Random Includes Bosses"
+            /// toggle. Only affects Random - a boss chosen explicitly for a slot always spawns.
+            /// </summary>
+            public bool IsBoss { get; }
         }
 
         private static readonly Dictionary<CompanionRole, RoleInfo> _roles = new Dictionary<CompanionRole, RoleInfo>
@@ -127,19 +135,19 @@ namespace soloSquadmate
             // bossZryachiy is deliberately absent even though the spawn type exists: SAIN has no
             // Zryachiy brain, so it would destroy its component for that bot and the ally would
             // silently drop to vanilla AI - the exact failure SainAllyCheck was written to catch.
-            [CompanionRole.Reshala]        = new RoleInfo("bossBully", "BossBully", false),
-            [CompanionRole.Gluhar]         = new RoleInfo("bossGluhar", "BossGluhar", false),
-            [CompanionRole.Killa]          = new RoleInfo("bossKilla", "Killa", false),
-            [CompanionRole.Tagilla]        = new RoleInfo("bossTagilla", "Tagilla", false),
-            [CompanionRole.Sanitar]        = new RoleInfo("bossSanitar", "BossSanitar", false),
-            [CompanionRole.Shturman]       = new RoleInfo("bossKojaniy", "BossKojaniy", false),
-            [CompanionRole.Kaban]          = new RoleInfo("bossBoar", "BossBoar", false),
-            [CompanionRole.Kolontay]       = new RoleInfo("bossKolontay", "BossKolontay", false),
-            [CompanionRole.Partisan]       = new RoleInfo("bossPartisan", "BossPartisan", false),
-            [CompanionRole.CultistPriest]  = new RoleInfo("sectantPriest", "SectantPriest", false),
-            [CompanionRole.Knight]         = new RoleInfo("bossKnight", "Knight", false),
-            [CompanionRole.BigPipe]        = new RoleInfo("followerBigPipe", "BigPipe", false),
-            [CompanionRole.BirdEye]        = new RoleInfo("followerBirdEye", "BirdEye", false),
+            [CompanionRole.Reshala]        = new RoleInfo("bossBully", "BossBully", false, isBoss: true),
+            [CompanionRole.Gluhar]         = new RoleInfo("bossGluhar", "BossGluhar", false, isBoss: true),
+            [CompanionRole.Killa]          = new RoleInfo("bossKilla", "Killa", false, isBoss: true),
+            [CompanionRole.Tagilla]        = new RoleInfo("bossTagilla", "Tagilla", false, isBoss: true),
+            [CompanionRole.Sanitar]        = new RoleInfo("bossSanitar", "BossSanitar", false, isBoss: true),
+            [CompanionRole.Shturman]       = new RoleInfo("bossKojaniy", "BossKojaniy", false, isBoss: true),
+            [CompanionRole.Kaban]          = new RoleInfo("bossBoar", "BossBoar", false, isBoss: true),
+            [CompanionRole.Kolontay]       = new RoleInfo("bossKolontay", "BossKolontay", false, isBoss: true),
+            [CompanionRole.Partisan]       = new RoleInfo("bossPartisan", "BossPartisan", false, isBoss: true),
+            [CompanionRole.CultistPriest]  = new RoleInfo("sectantPriest", "SectantPriest", false, isBoss: true),
+            [CompanionRole.Knight]         = new RoleInfo("bossKnight", "Knight", false, isBoss: true),
+            [CompanionRole.BigPipe]        = new RoleInfo("followerBigPipe", "BigPipe", false, isBoss: true),
+            [CompanionRole.BirdEye]        = new RoleInfo("followerBirdEye", "BirdEye", false, isBoss: true),
         };
 
         private static readonly System.Random _rng = new System.Random();
@@ -148,11 +156,12 @@ namespace soloSquadmate
         /// Resolves a configured role to a concrete one. Called once per companion at spawn, so a
         /// Random slot is rolled fresh each raid and independently of the other slots.
         ///
-        /// The pool is flat, and adding the bosses in 0.3.0 changed what Random means: 13 of the
-        /// 25 entries are now bosses, so a Random slot lands on one slightly more often than not.
-        /// That is deliberate rather than overlooked - weighting it would be a hidden rule that the
-        /// config could not show you - but it is worth knowing before leaving all four slots on
-        /// Random. Pick concrete roles if you want a predictable squad.
+        /// The pool is flat within whatever it contains, so what Random means depends on the
+        /// "Random Includes Bosses" toggle: 25 roles of which 13 are bosses when it is on, or the
+        /// original 12 when it is off. Left unweighted either way, because a weighting would be a
+        /// rule the config could not show you - the toggle is the honest version of that choice.
+        ///
+        /// The toggle governs Random only. A boss set explicitly on a slot always spawns.
         /// </summary>
         public static CompanionRole Resolve(CompanionRole role)
         {
@@ -161,8 +170,22 @@ namespace soloSquadmate
                 return role;
             }
 
+            bool allowBosses = Plugin.RandomIncludesBosses == null || Plugin.RandomIncludesBosses.Value;
+
             // MatchPlayer is absent from the table, so the roll only ever lands on a concrete role.
-            List<CompanionRole> pool = _roles.Keys.ToList();
+            List<CompanionRole> pool = _roles
+                .Where(entry => allowBosses || !entry.Value.IsBoss)
+                .Select(entry => entry.Key)
+                .ToList();
+
+            // Cannot happen with the current table - excluding bosses still leaves twelve - but a
+            // future edit that made it possible would otherwise throw inside a spawn callback,
+            // where the failure would surface as "no allies spawned" with no obvious cause.
+            if (pool.Count == 0)
+            {
+                pool = _roles.Keys.ToList();
+            }
+
             return pool[_rng.Next(pool.Count)];
         }
 

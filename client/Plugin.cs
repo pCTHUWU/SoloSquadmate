@@ -22,6 +22,7 @@ namespace soloSquadmate
         public static ConfigEntry<CompanionRole> Companion2Role = null!;
         public static ConfigEntry<CompanionRole> Companion3Role = null!;
         public static ConfigEntry<CompanionRole> Companion4Role = null!;
+        public static ConfigEntry<bool> RandomIncludesBosses = null!;
         public static ConfigEntry<bool> ShowOnDynamicMaps = null!;
         public static ConfigEntry<bool> HighlightCompanion = null!;
 
@@ -60,14 +61,23 @@ namespace soloSquadmate
                     + "(Killa, Tagilla, Reshala, Gluhar, Sanitar, Shturman, Kaban, Kolontay, "
                     + "Partisan, Cultist Priest and the three Goons) bring boss kit and boss AI. "
                     + "'Random' rolls this slot fresh at the start of every raid, independently of "
-                    + "the other slots - and note the pool is flat, so with 13 bosses among 25 "
-                    + "roles a Random slot lands on a boss slightly more often than not. "
+                    + "the other slots, from whatever 'Random Includes Bosses' allows. "
                     + "A role set past your Ally Count does nothing.";
 
             Companion1Role = Config.Bind("Roles", "Ally 1 Role", CompanionRole.Random, roleHelp);
             Companion2Role = Config.Bind("Roles", "Ally 2 Role", CompanionRole.Random, roleHelp);
             Companion3Role = Config.Bind("Roles", "Ally 3 Role", CompanionRole.Random, roleHelp);
             Companion4Role = Config.Bind("Roles", "Ally 4 Role", CompanionRole.Random, roleHelp);
+
+            RandomIncludesBosses = Config.Bind(
+                "Roles",
+                "Random Includes Bosses",
+                true,
+                "Whether a 'Random' slot may roll a boss. On, it picks from all 25 roles, 13 of "
+                    + "which are bosses - so a Random ally is a boss slightly more often than not. "
+                    + "Off, it picks from the original 12 PMC, raider, rogue, sniper and guard "
+                    + "roles only. Either way the pool is unweighted, and either way a boss you "
+                    + "set explicitly on a slot still spawns - this only governs Random.");
 
             // Restored in 0.3.0 after being cut with the rest of the visuals. They matter more now
             // than they did: allies no longer follow you, so knowing where one is stopped being a

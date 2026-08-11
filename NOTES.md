@@ -66,9 +66,13 @@ brain**, so it would destroy its component for that bot and the ally would drop 
 vanilla AI. Checking the roster against SAIN's enum rather than against EFT's is the difference
 between a boss ally and a boss-shaped bot standing still.
 
-The Random pool is flat, so 13 of 25 roles are bosses and a Random slot now lands on one slightly
-more often than not. Deliberate — weighting it would be a hidden rule the config could not show
-you — but worth knowing with all four slots defaulted to Random.
+**Random Includes Bosses** governs whether a Random slot may roll one: on, it picks from all 25
+roles of which 13 are bosses, so a Random ally is a boss slightly more often than not; off, it
+picks from the original 12. The pool stays unweighted either way — a weighting would be a rule the
+config could not show you, and the toggle is the honest version of that choice.
+
+The toggle governs **Random only**. A boss set explicitly on a slot always spawns, which is what
+makes "off" mean "don't surprise me" rather than "ban bosses".
 
 ## SainAllyCheck is load-bearing, not a diagnostic nicety
 
@@ -110,8 +114,8 @@ Deleted rather than left behind switches, so nothing implies a feature that no l
 it was clear that an ally which no longer follows you is an ally you cannot find.
 
 The F12 menu is correspondingly smaller: **Enabled, Ally Count, Ally Difficulty, Ally 1–4 Role,
-Show On Dynamic Maps, Highlight Allies.** Gone with their features: Start Follow Distance,
-Recall Distance, Companion Looting, Allies Lootable.
+Random Includes Bosses, Show On Dynamic Maps, Highlight Allies.** Gone with their features:
+Start Follow Distance, Recall Distance, Companion Looting, Allies Lootable.
 
 `SainIntegration` went with the follow layer — most of it computed a layer priority below SAIN's
 lowest combat layer, which is meaningless without a layer. Its one durable part, the per-ally SAIN
