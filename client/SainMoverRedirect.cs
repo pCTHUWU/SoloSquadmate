@@ -1,5 +1,6 @@
 using System;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using EFT;
 using HarmonyLib;
 using UnityEngine;
@@ -128,7 +129,15 @@ namespace soloSquadmate
         {
             try
             {
+                // Ordered cheapest-first on purpose. This is a prefix on SAIN's mover, so it runs
+                // for *every* SAIN-driven bot in the raid - dozens on a big map - not just ours.
+                // Everything above the reflection call is a field read or a count.
                 if (!Plugin.KeepAlliesNear.Value)
+                {
+                    return;
+                }
+
+                if (CompanionSpawner.Companions.Count == 0)
                 {
                     return;
                 }
@@ -177,6 +186,21 @@ namespace soloSquadmate
             }
         }
 
+        /// <summary>
+        /// Mover to BotOwner, resolved once per bot instead of once per move command.
+        ///
+        /// A reflective <c>GetValue</c> on every call is the wrong cost for a prefix that fires for
+        /// every SAIN-driven bot on the map, and the mapping never changes for a given mover - one
+        /// mover belongs to one bot for its whole life.
+        ///
+        /// A ConditionalWeakTable rather than a Dictionary so a despawned bot's mover is collected
+        /// normally. A plain dictionary would hold both alive until something cleared it, which is
+        /// a leak that only shows up on long raids - and clearing it per raid would still pin every
+        /// bot that died during one.
+        /// </summary>
+        private static readonly ConditionalWeakTable<object, BotOwner> _botOwnerByMover =
+            new ConditionalWeakTable<object, BotOwner>();
+
         private static BotOwner? ResolveBotOwner(object mover)
         {
             if (mover == null || _botOwnerProperty == null)
@@ -184,10 +208,26 @@ namespace soloSquadmate
                 return null;
             }
 
+            if (_botOwnerByMover.TryGetValue(mover, out BotOwner cached))
+            {
+                // Cached entries can still go stale the Unity way: the bot may have been destroyed
+                // since. == null is the lifetime-aware check; ?. would not be.
+                return cached == null ? null : cached;
+            }
+
             // _botProperty is only set when the direct BotOwner shortcut was missing, so its
             // presence is what selects between the one hop and two hop paths.
             object? target = _botProperty == null ? mover : _botProperty.GetValue(mover);
-            return target == null ? null : _botOwnerProperty.GetValue(target) as BotOwner;
+            BotOwner? resolved = target == null ? null : _botOwnerProperty.GetValue(target) as BotOwner;
+
+            // Only cache a real result. Caching null would pin a failed lookup forever, and the
+            // failure is usually "SAIN has not finished wiring this bot up yet".
+            if (resolved != null)
+            {
+                _botOwnerByMover.Add(mover, resolved);
+            }
+
+            return resolved;
         }
 
         /// <summary>

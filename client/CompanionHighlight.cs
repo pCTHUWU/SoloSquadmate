@@ -32,6 +32,14 @@ namespace soloSquadmate
         private readonly List<Renderer> _rendererBuffer = new List<Renderer>();
         private readonly HashSet<Renderer> _seenRenderers = new HashSet<Renderer>();
 
+        /// <summary>
+        /// Scratch space for one body's renderers. A field rather than a local because
+        /// RefreshTargets runs every frame: allocating it there produced a garbage list per frame
+        /// per raid, which is exactly the kind of steady allocation that turns into periodic GC
+        /// hitches. The other two buffers were already fields; this one was missed.
+        /// </summary>
+        private readonly List<Renderer> _bodyRenderers = new List<Renderer>();
+
         private Camera? _mainCamera;
         private CommandBuffer? _commandBuffer;
         private Material? _highlightMaterial;
@@ -103,7 +111,6 @@ namespace soloSquadmate
             _rendererBuffer.Clear();
             _seenRenderers.Clear();
 
-            List<Renderer> buffer = new List<Renderer>();
             foreach (BotOwner companion in companions)
             {
                 if (companion == null || companion.IsDead)
@@ -128,9 +135,9 @@ namespace soloSquadmate
                     continue;
                 }
 
-                buffer.Clear();
-                playerBody.GetRenderersNonAlloc(buffer);
-                foreach (Renderer renderer in buffer)
+                _bodyRenderers.Clear();
+                playerBody.GetRenderersNonAlloc(_bodyRenderers);
+                foreach (Renderer renderer in _bodyRenderers)
                 {
                     if (renderer != null && renderer.enabled && renderer.isVisible && _seenRenderers.Add(renderer))
                     {
