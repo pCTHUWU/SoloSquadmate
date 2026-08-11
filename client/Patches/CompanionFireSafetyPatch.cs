@@ -20,12 +20,14 @@ namespace soloSquadmate.Patches
             return AccessTools.Method(typeof(ShootData), nameof(ShootData.Shoot));
         }
 
-        // SAIN's rate-of-fire patch (BotShootPatch) is a cancelling prefix on this same method.
-        // Low runs after it, so SAIN decides whether the bot shoots at all and this only vetoes
-        // shots SAIN has already allowed - the friendly-fire lane check still applies, but it can
-        // no longer pre-empt SAIN's fire control.
+        // SAIN's rate-of-fire patch (BotShootPatch) is a cancelling prefix on this same method,
+        // and it does not hand control back: once SAIN is active for a bot it fires the shot
+        // itself and returns false on *every* path. Running after it therefore meant this never
+        // executed for any companion, because SAIN drives all of them. High runs first: a blocked
+        // lane cancels the shot before SAIN sees it, and a clear lane returns true so SAIN's fire
+        // control still decides the rate. The only calls pre-empted are ones we want stopped.
         [HarmonyPrefix]
-        [HarmonyPriority(Priority.Low)]
+        [HarmonyPriority(Priority.High)]
         private static bool Prefix(ShootData __instance, ref bool __result)
         {
             try

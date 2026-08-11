@@ -53,9 +53,21 @@ before it will build. The frozen 0.1.0 tree is archived at `..\SoloSquadmate-0.1
     *both* cancelling prefixes at priority 400, so the winner was registration order. Ours is now
     `Priority.Low`: SAIN goes first, and we only get a say on calls it lets through. The
     companion-vs-boss block still works, because SAIN has no opinion on that relationship.
-  - `ShootData.Shoot` — same story against SAIN's rate-of-fire patch (`BotShootPatch`). Ours is
-    `Priority.Low`, so SAIN decides *whether* a companion shoots and the friendly-fire lane check
-    only vetoes shots SAIN already allowed.
+  - `ShootData.Shoot` — the one place where yielding to SAIN was the *wrong* call, and it took
+    reading `BotShootPatch` to see it. Unlike the `AddEnemy` patch, SAIN's rate-of-fire prefix
+    never hands control back: the moment `GetSAIN` resolves for a bot it presses the trigger
+    itself and returns `false` down every path. `Priority.Low` therefore didn't mean "vetoes
+    shots SAIN already allowed", it meant the friendly-fire lane check never ran at all, on any
+    companion, because SAIN drives all of them. Ours is now `Priority.High` and goes first: a
+    blocked lane cancels the shot before SAIN sees it, a clear lane returns `true` and SAIN's
+    fire control still sets the rate. Pre-empting SAIN is only safe here because the prefix bails
+    out to `true` unless the bot is a companion with a friendly in its lane.
+
+    The general lesson, since the same shape will come up again: a cancelling prefix is only
+    something you can queue up behind if it cancels *selectively*. Check what the upstream prefix
+    returns on its common path before choosing a priority — `AddEnemy` cancels for null and for
+    AI without a player and lets everything else through, which is what makes deferring to it
+    work there.
   - **The BigBrain layer, which no patch audit can see** — layers aren't Harmony patches. Our follow
     layer was 70; SAIN's combat layers are 20/22/24. We outranked its entire combat AI. With SAIN
     present the layer now registers *below* SAIN's lowest combat layer, read from SAIN's loaded
