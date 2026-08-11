@@ -28,9 +28,11 @@ What is left is only what SAIN cannot do for you:
 | `CompanionRoles` | The role → WildSpawnType → brain table behind the brain selector. |
 | `CompanionThreatSharing` | The one behaviour still driven here; see below. |
 | `CompanionEnemyGuardPatch` | Keeps the player off the allies' enemy list. Allegiance, not AI. |
+| `AllyFollowLayer` | Moves an ally only in the window SAIN declines to act. Registered *below* SAIN's combat layers. |
+| `SainMoverRedirect` | Shortens a destination SAIN already chose, when it would take the ally past the leash. |
 | `SainAllyCheck` | Reports whether SAIN actually took each ally. |
 | `AccessibilityIndicatorsIntegration`, `RoamingBotsIntegration` | Defensive shims against *other* mods, not AI. |
-| `CompanionHighlight`, `DynamicMapsIntegration` | Where the ally *is*. Not behaviour, and load-bearing now that it does not follow you. |
+| `CompanionHighlight`, `DynamicMapsIntegration` | Where the ally *is*. Not behaviour, and load-bearing because a leashed ally is still not glued to you. |
 
 ## Why threat sharing is the exception
 
@@ -44,12 +46,18 @@ Read what it actually does before relying on it: it shares a threat when **you a
 It does **not** currently share an enemy you merely have line of sight on — there is no
 "looked at an enemy" hook in it. If that is what you want, it is a new feature, not a setting.
 
-## Why there is no follow layer any more
+## Why the follow layer is not what it was
 
-`CompanionRoles` used to carry the constraint that shaped the whole mod: BigBrain attaches a custom
-layer *by brain name*, so a role whose brain was not registered spawned an ally that was friendly
-and then completely ignored you. Bosses were excluded for the same reason — their dedicated combat
-layers (`BossKillaLayer`, `BossTagillaMainLayer`, the Gluhar hierarchy) outranked the follow layer.
+`CompanionRoles` carries a constraint that still applies: BigBrain attaches a custom layer *by
+brain name*, so a role whose brain is not in `AllBrains()` spawns an ally that is friendly and then
+never comes back to you. What changed is the layer's *rank*. 0.2.0 registered at 70 — above SAIN's
+combat layers — which is what made it a competing AI. It now sits one below SAIN's lowest, so it
+can only act when SAIN has none.
+
+Bosses were excluded in 0.2.0 because their dedicated combat layers (`BossKillaLayer`,
+`BossTagillaMainLayer`, the Gluhar hierarchy) outranked the follow layer. At priority 19 that is no
+longer a conflict to avoid but the intended arrangement — a boss ally fights with its own boss AI
+and is walked back to you only when that AI is idle.
 
 None of that applies now — and the either/or it implied turned out to be false, though not in the
 way first assumed. An ally can run entirely on SAIN and still stay near you, via two separate
