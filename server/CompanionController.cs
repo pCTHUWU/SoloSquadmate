@@ -78,6 +78,30 @@ public class CompanionController(
         };
     }
 
+    /// <summary>
+    /// The gear tier Acid's Progressive Bot System gave this companion, or "none" when APBS is
+    /// absent or skipped the bot.
+    ///
+    /// Worth logging because APBS is invisible from here otherwise. It replaces SPT's bot level
+    /// generator with a cancelling prefix, derives a tier from the level it picks, and generates
+    /// the bot's gear from that tier - but its own equipment log is written from the route handler
+    /// for /client/game/bot/generate, so a companion generated on our route never appears in it.
+    ///
+    /// What to look for: APBS reads the tier from <c>PlayerLevel</c>, which we only set for PMCs,
+    /// so a non-PMC ally reporting tier 1 means it was geared as though the player were level 1 -
+    /// the worst tables - regardless of the level shown next to it.
+    /// </summary>
+    private static string DescribeApbsTier(BotBase bot)
+    {
+        var extensionData = bot.Info?.ExtensionData;
+        if (extensionData is null || !extensionData.TryGetValue("Tier", out var tier))
+        {
+            return "none";
+        }
+
+        return tier?.ToString() ?? "none";
+    }
+
     public List<BotBase> GenerateCompanions(MongoId sessionId, GenerateCompanionRequest request)
     {
         var side = string.Equals(request.Side, Sides.Bear, StringComparison.OrdinalIgnoreCase)
@@ -157,7 +181,8 @@ public class CompanionController(
                 // non-zero level is the signature of the level-1 bug returning.
                 logger.Info(
                     $"[SoloSquadmate] Generated companion '{bot.Info?.Nickname}' role={requested} "
-                        + $"level={bot.Info?.Level} exp={bot.Info?.Experience} difficulty={request.Difficulty}");
+                        + $"level={bot.Info?.Level} exp={bot.Info?.Experience} "
+                        + $"apbsTier={DescribeApbsTier(bot)} difficulty={request.Difficulty}");
             }
             catch (Exception ex)
             {
