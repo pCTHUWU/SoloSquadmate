@@ -6,6 +6,7 @@ using SPTarkov.Server.Core.Generators.Bot;
 using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Common.Tables;
 using SPTarkov.Server.Core.Models.Spt.Bots;
+using SPTarkov.Server.Core.Models.Spt.Tables;
 using SPTarkov.Server.Core.Models.Utils;
 using SPTarkov.Server.Core.Utils;
 
@@ -28,8 +29,37 @@ public record GenerateCompanionRequest : IRequestData
 public class CompanionController(
     ISptLogger<CompanionController> logger,
     BotGenerator botGenerator,
+    GlobalTable globalTable,
     RandomUtil randomUtil)
 {
+    /// <summary>
+    /// The experience total that puts a bot exactly at <paramref name="level"/>.
+    ///
+    /// Setting <c>Info.Level</c> alone does nothing on the client. <c>EFT.ProfileInfo.Level</c> is
+    /// a computed, get-only property - <c>Level => GetLevel(Experience)</c> - so the client throws
+    /// the server's Level away and derives its own from Experience. SPT's own
+    /// <c>BotLevelGenerator.GenerateBotLevel</c> hard-returns <c>Exp = 0, Level = 1</c> for
+    /// anything that is not a PMC, so every non-PMC ally arrived in raid displaying as level 1
+    /// while the server log cheerfully reported the level it had just assigned.
+    ///
+    /// The client's <c>GetLevel</c> walks the same table accumulating until the total exceeds the
+    /// experience given, so the sum of the first <c>level</c> entries lands exactly on
+    /// <c>level</c> - which is also how SPT derives a PMC's experience.
+    /// </summary>
+    private int GetExperienceForLevel(int level)
+    {
+        var table = globalTable.Configuration.Exp.Level.ExperienceTable;
+        var capped = Math.Clamp(level, 1, table.Length);
+
+        var experience = 0;
+        for (var i = 0; i < capped; i++)
+        {
+            experience += table[i].Experience;
+        }
+
+        return experience;
+    }
+
     /// <summary>
     /// SPT derives PMC gear quality from the bot's level, not from AI difficulty, so
     /// difficulty is mapped onto a level band here. Levels come straight from the game's
@@ -105,7 +135,12 @@ public class CompanionController(
                     // afterwards cannot skew a non-PMC's loadout - it only stops guards and
                     // raiders arriving as level 1, which is what the generator leaves in
                     // base.json when no level band was requested.
+                    //
+                    // Experience is the one that actually carries: the client ignores Level and
+                    // recomputes it from Experience. Level is still set so the two agree, and so
+                    // anything server-side reading it sees the same number.
                     bot.Info.Level = level;
+                    bot.Info.Experience = GetExperienceForLevel(level);
 
                     // The client expects PMC profiles to arrive with Side 'Savage',
                     // matching how the stock bot generation route hands them over.
@@ -116,9 +151,13 @@ public class CompanionController(
                 }
 
                 results.Add(bot);
+                // Experience is logged alongside the level because the level here is just the
+                // value assigned a few lines up - it can never disagree, so on its own it proved
+                // nothing. Experience is what the client actually reads; an exp of 0 against a
+                // non-zero level is the signature of the level-1 bug returning.
                 logger.Info(
                     $"[SoloSquadmate] Generated companion '{bot.Info?.Nickname}' role={requested} "
-                        + $"level={bot.Info?.Level} difficulty={request.Difficulty}");
+                        + $"level={bot.Info?.Level} exp={bot.Info?.Experience} difficulty={request.Difficulty}");
             }
             catch (Exception ex)
             {
