@@ -47,5 +47,19 @@ namespace soloSquadmate
         /// second mod steering them, which would mean SAIN was no longer the thing driving.
         /// </summary>
         public static readonly bool ExcludeCompanionsFromRoaming = true;
+
+        // ---- Loot --------------------------------------------------------------------------
+
+        /// <summary>
+        /// Seal the corpse of an ally that spawned as a boss role, against you and against AI
+        /// looters alike. Ordinary allies stay lootable.
+        ///
+        /// A boss ally wears kit you cannot get any other way and did nothing to earn it, so a
+        /// lootable body turns the Roles menu into a boss-gear vending machine. This keeps the
+        /// reason to pick a boss role "I want Killa fighting for me" rather than "I want Killa's
+        /// armour". Turning it off restores vanilla behaviour: everything an ally carries is
+        /// recoverable.
+        /// </summary>
+        public static readonly bool SealBossAllyCorpses = true;
     }
 }

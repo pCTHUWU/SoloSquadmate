@@ -38,6 +38,10 @@ namespace soloSquadmate.Patches
                 AccessibilityIndicatorsIntegration.TryPatchOnce(Plugin.HarmonyInstance);
                 RoamingBotsIntegration.TryPatchOnce(Plugin.HarmonyInstance);
 
+                // Keeps AI looters off a boss ally's sealed corpse. Same shim category: it stops
+                // another mod undoing something this one did, and touches no AI decision.
+                LootingBotsIntegration.TryPatchOnce(Plugin.HarmonyInstance);
+
                 // The leash. Also not a competing AI - it edits the endpoint of a move SAIN has
                 // already decided on, and only when that endpoint falls outside the leash.
                 SainMoverRedirect.TryPatchOnce(Plugin.HarmonyInstance);

@@ -164,6 +164,32 @@ namespace soloSquadmate
             return _roles.Values.Select(r => r.Brain).Distinct().ToList();
         }
 
+        /// <summary>
+        /// Whether a WildSpawnType name is one of the boss roles this mod can spawn an ally as.
+        ///
+        /// Keyed off the spawn type rather than the configured <see cref="CompanionRole"/> because
+        /// the caller is working from a bot that already exists: by the time an ally's corpse has
+        /// to be classified, the slot that produced it may have been a Random roll, and nothing
+        /// records which slot a given bot came from. The spawn type is on the bot itself.
+        /// </summary>
+        public static bool IsBossSpawnType(string? spawnType)
+        {
+            if (string.IsNullOrEmpty(spawnType))
+            {
+                return false;
+            }
+
+            foreach (RoleInfo info in _roles.Values)
+            {
+                if (info.IsBoss && string.Equals(info.SpawnType, spawnType, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private static readonly System.Random _rng = new System.Random();
 
         /// <summary>

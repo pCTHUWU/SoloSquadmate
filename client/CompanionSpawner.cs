@@ -41,6 +41,24 @@ namespace soloSquadmate
             return !string.IsNullOrEmpty(profileId) && _companionProfileIds.Contains(profileId!);
         }
 
+        /// <summary>
+        /// Companions that spawned as one of the boss roles. Tracked separately from
+        /// <see cref="_companionProfileIds"/> because their corpses are sealed and ordinary allies'
+        /// are not, and by the time a corpse is being classified the bot is dead and off
+        /// <see cref="Companions"/> - so the decision cannot be made by looking the bot up.
+        /// Cleared with everything else by <see cref="ResetForNewRaid"/>.
+        /// </summary>
+        private static readonly HashSet<string> _bossCompanionProfileIds =
+            new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// True if this profile id belongs to an ally that spawned as a boss role this raid.
+        /// </summary>
+        public static bool IsBossCompanionProfile(string? profileId)
+        {
+            return !string.IsNullOrEmpty(profileId) && _bossCompanionProfileIds.Contains(profileId!);
+        }
+
         private static bool _spawnRequested;
         private static int _requestedCount;
 
@@ -108,6 +126,7 @@ namespace soloSquadmate
             _requestedCount = 0;
             _companions.Clear();
             _companionProfileIds.Clear();
+            _bossCompanionProfileIds.Clear();
             Boss = null;
             CompanionHighlight.Instance.Reset();
             CompanionThreatSharing.Reset();
@@ -384,6 +403,13 @@ namespace soloSquadmate
                 if (!string.IsNullOrEmpty(profileId))
                 {
                     _companionProfileIds.Add(profileId!);
+
+                    // Recorded now, while the bot is alive and its spawn type is readable. A boss
+                    // ally's corpse is sealed, so this has to survive the bot itself.
+                    if (CompanionRoles.IsBossSpawnType(bot.Profile?.Info?.Settings?.Role.ToString()))
+                    {
+                        _bossCompanionProfileIds.Add(profileId!);
+                    }
                 }
 
                 Plugin.Log?.LogInfo(
