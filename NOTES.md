@@ -170,6 +170,18 @@ has not necessarily run when the ally is finalised.
 Expect one line per ally: `SAIN is driving 'X'.` Anything else is the mod telling you the design's
 central assumption did not hold for that role.
 
+**It polls rather than checking once, and that distinction was earned.** Allies spawn sequentially,
+so the last of three or four is still being wired up well past five seconds. A single check at 5s
+reported "SAIN did NOT attach" for the *last* ally in three consecutive raids — while SAIN's own
+log contained no `Destroying SAIN` line for any of them. SAIN had not refused them; the check was
+early. It now retries every 2s for 30s.
+
+It also separates the two failures instead of blaming the role for both. An **empty brain name**
+means the bot never finished initialising, which is not SAIN refusing it and not something a
+different role would fix, so it reports "could not verify" rather than "SAIN did NOT attach". Only
+a bot with an assigned brain and no SAIN component gets the change-your-role advice. A false alarm
+is worse than no alarm when the message sends you off to fix something that was never broken.
+
 ## The `?.` lifetime trap — it crashed EFT, natively
 
 **Never use `?.` on a UnityEngine.Object.** `?.` tests for *real* null. A destroyed Unity object is
