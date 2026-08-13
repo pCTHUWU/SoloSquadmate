@@ -150,6 +150,22 @@ public class CompanionController(
                 details.BotRelativeLevelDeltaMax = 0;
             }
 
+            // Pins the level for every role, which the zero deltas above no longer do on their own.
+            //
+            // Acid's Progressive Bot System replaces SPT's level generator with a cancelling prefix
+            // that ignores BotRelativeLevelDelta entirely and derives the bot's *gear tier* from
+            // PlayerLevel instead. Since PlayerLevel is only set for PMCs above, every non-PMC ally
+            // was being geared as though the player were level 1: confirmed 2026-08-12, where a
+            // level-67 bossKnight, a level-76 Gluhar guard and a level-60 marksman all reported
+            // apbsTier=1 while the one PMC reported apbsTier=6. Bosses still carry their signature
+            // items, so this is easy to miss by eye - it is the weapon, ammo and plates that come
+            // from the worst tables.
+            //
+            // Both generators honour this override identically and it beats the template's own
+            // range, so min == max == level pins the level exactly under either. Harmless without
+            // APBS: vanilla returns early for non-PMCs, and for PMCs it agrees with the deltas.
+            details.LocationSpecificPmcLevelOverride = new MinMax<int>(level, level);
+
             try
             {
                 var bot = botGenerator.PrepareAndGenerateBot(sessionId, details);
